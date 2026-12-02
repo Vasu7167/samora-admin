@@ -547,7 +547,7 @@ function renderOrgPage(org, users, products=[], kv={}){
   const stages=s.deal_stages||[{key:'prospective',label:'Prospective'},{key:'value_prop',label:'Value Prop'},{key:'commercial',label:'Commercial'}];
   const features=s.features||{};
   window.__orgFeatures = features;   // kept so saveConfig can merge, not replace
-  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} try { apLoad(org.org_id) } catch(e) {} }, 0);
+  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} try { apLoad(org.org_id) } catch(e) {} try { aqLoad(org.org_id) } catch(e) {} }, 0);
   const roles=s.role_labels||{};
   const icp=s.icp_definition||{};
   _kvCache = kv || {};
@@ -881,6 +881,23 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div class="card-sub">What this company uses Samora for: email, LinkedIn, WhatsApp, any one, two or all three. At least one stays on.</div>
         ${CHANNEL_FLAGS.map(f=>`<div class="row"><div class="row-label"><b>${CHANNEL_INFO[f][0]}</b><div style="font-size:11px;opacity:.7;margin-top:2px;max-width:520px">${CHANNEL_INFO[f][1]}</div></div><button class="toggle ${(ADDON_FLAGS.has(f)?features[f]===true:features[f]!==false)?'on':'off'}" id="flag-${f}" aria-label="${CHANNEL_INFO[f][0]}" onclick="this.classList.toggle('on');this.classList.toggle('off');markDirty()"><div class="toggle-dot"></div></button></div>`).join('')}
         <div class="msg" id="chan-msg"></div>
+      </div>
+      <div class="card" id="aq-card">
+        <div class="card-title">Handover and reply playbook</div>
+        <div class="card-sub">Where a hot lead goes, and how SAM answers the common replies. The card goes by email to the addresses below with the person, why now, both channels, the conversation and when to call; all outreach to them stops.</div>
+        <div id="aq-stat" style="font-size:12px;margin:4px 0 10px;opacity:.85"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+          <label style="font-size:11px">Team name (shown as "Hand to …")<input id="aq-label" style="width:100%;font-size:12px" placeholder="e.g. Bindbee"></label>
+          <label style="font-size:11px">Handover addresses (one per line, up to 5)<textarea id="aq-to" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">WhatsApp number for the card (optional; the rep sends it)<input id="aq-wa" style="width:100%;font-size:12px" placeholder="+1 415 555 0199"></label>
+          <label style="font-size:11px">Booking link (optional, https)<input id="aq-book" style="width:100%;font-size:12px"></label>
+          <label style="font-size:11px">Always hand over when they mention (one per line)<textarea id="aq-trig" rows="5" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px;display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="aq-auto" style="margin-top:2px"> <span>Hand over hot replies automatically: interested, asking for times, or one of these mentions. Off: SAM suggests it and the rep sends it.</span></label>
+        </div>
+        <div style="margin-top:14px;font-weight:600;font-size:13px">Reply playbook</div>
+        <div style="font-size:11px;opacity:.75;margin:2px 0 6px">What SAM may say for each kind of reply. Leave empty for SAM's safe default: two times for a call, no price in writing, a holding reply when it is not sure.</div>
+        <div id="aq-pb" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"></div>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="aqSave('${org.org_id}')">Save handover and playbook</button><span id="aq-msg" style="font-size:12px"></span></div>
       </div>
       <div class="card" id="ap-card">
         <div class="card-title">Mailboxes people added</div>
@@ -1284,6 +1301,23 @@ function addStage(){
 // Page-wide, not per-section: mapping every field to its section is a bigger
 // change than this layout pass and is deliberately not smuggled in here.
 function markDirty(){ setSaveStatus('Unsaved changes',''); }
+// ── Drop AQ: handover and reply playbook ──
+const AQ_PB_HINT={send_times:'e.g. our booking link, or leave empty for two times in their hours',coverage:'e.g. We are checking with the integrations team and will confirm within a day.',send_something:'e.g. the demo video and case study links',pricing:'e.g. Pricing depends on the number of employers connected; we walk through it on a first call.',security:'e.g. SOC 2 Type II, HIPAA, ISO 27001, GDPR, and the trust page link'};
+async function aqLoad(orgId){
+  const d=await edgeCall('handover_admin_get',{org_id:orgId}); if(!d||!d.ok){const m=$('aq-msg');if(m)m.textContent=(d&&d.error)||'Could not load.';return}
+  const c=d.config||{}; const setv=(id,v)=>{const x=$(id);if(x)x.value=Array.isArray(v)?v.join('\n'):(v||'')};
+  setv('aq-label',c.label);setv('aq-to',c.to);setv('aq-wa',c.whatsapp);setv('aq-book',c.booking_link);setv('aq-trig',c.triggers);if($('aq-auto'))$('aq-auto').checked=!!c.auto;
+  const st=$('aq-stat'); if(st) st.innerHTML=(c.to&&c.to.length?'Set up: hot leads go to <b>'+esc(c.to.join(', '))+'</b>'+(c.auto?', automatically':'')+'.':'Not set up yet: no one is offered a handover.')+(d.handed?' Handed over so far: <b>'+d.handed+'</b>'+(d.auto_handed?' ('+d.auto_handed+' by SAM)':'')+'.':'');
+  const pb=$('aq-pb'); if(pb) pb.innerHTML=(d.kinds||[]).map(k=>{const v=(d.playbook||{})[k.key]||{};return '<label style="font-size:11px"><span style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aq-on-'+k.key+'" '+(v.on!==false?'checked':'')+'> '+esc(k.label)+'</span><textarea id="aq-pb-'+k.key+'" rows="3" style="width:100%;font-size:12px" placeholder="'+esc(AQ_PB_HINT[k.key]||'')+'">'+esc(v.text||'')+'</textarea></label>'}).join('');
+}
+async function aqSave(orgId){
+  const lines=id=>String(($(id)||{}).value||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const kinds=['send_times','coverage','send_something','pricing','security'];
+  const playbook={}; kinds.forEach(k=>{playbook[k]={on:!!($('aq-on-'+k)||{}).checked,text:String(($('aq-pb-'+k)||{}).value||'')}});
+  const d=await edgeCall('handover_admin_set',{org_id:orgId,config:{label:($('aq-label')||{}).value||'',to:lines('aq-to'),whatsapp:($('aq-wa')||{}).value||'',booking_link:($('aq-book')||{}).value||'',auto:!!($('aq-auto')||{}).checked,triggers:lines('aq-trig')},playbook});
+  const m=$('aq-msg'); if(m) m.textContent=d&&d.ok?'Saved.':((d&&d.error)||'Could not save.');
+  if(d&&d.ok) aqLoad(orgId);
+}
 // ── Drop AP: mailboxes people added, and Google's 100 account limit ──
 async function apLoad(orgId){
   const el=$('ap-body'); if(!el) return;
