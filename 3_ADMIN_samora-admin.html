@@ -547,6 +547,7 @@ function renderOrgPage(org, users, products=[], kv={}){
   const stages=s.deal_stages||[{key:'prospective',label:'Prospective'},{key:'value_prop',label:'Value Prop'},{key:'commercial',label:'Commercial'}];
   const features=s.features||{};
   window.__orgFeatures = features;   // kept so saveConfig can merge, not replace
+  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} }, 0);
   const roles=s.role_labels||{};
   const icp=s.icp_definition||{};
   _kvCache = kv || {};
@@ -880,6 +881,32 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div class="card-sub">What this company uses Samora for: email, LinkedIn, WhatsApp, any one, two or all three. At least one stays on.</div>
         ${CHANNEL_FLAGS.map(f=>`<div class="row"><div class="row-label"><b>${CHANNEL_INFO[f][0]}</b><div style="font-size:11px;opacity:.7;margin-top:2px;max-width:520px">${CHANNEL_INFO[f][1]}</div></div><button class="toggle ${(ADDON_FLAGS.has(f)?features[f]===true:features[f]!==false)?'on':'off'}" id="flag-${f}" aria-label="${CHANNEL_INFO[f][0]}" onclick="this.classList.toggle('on');this.classList.toggle('off');markDirty()"><div class="toggle-dot"></div></button></div>`).join('')}
         <div class="msg" id="chan-msg"></div>
+      </div>
+      <div class="card" id="ao-card">
+        <div class="card-title">Never contact, never say</div>
+        <div class="card-sub">The company's do-not-contact list and the words SAM must never use. Checked when people are found, before anyone is revealed, when SAM writes, and before every email and LinkedIn step goes.</div>
+        <div id="ao-counts" style="font-size:12px;margin:6px 0 10px;opacity:.85">Loading…</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="file" id="ao-file" accept=".csv,.txt" style="font-size:12px;max-width:260px">
+          <select id="ao-kind" style="font-size:12px"><option value="auto">Emails and domains</option><option value="company">Company names</option><option value="title">Job titles to exclude</option><option value="linkedin">LinkedIn profiles (other tools' leads)</option></select>
+          <input id="ao-source" placeholder="Label, e.g. Do-not-contact list" style="font-size:12px;min-width:200px">
+          <button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="aoUpload('${org.org_id}')">Import</button>
+        </div>
+        <div id="ao-prog" style="font-size:12px;margin-top:6px"></div>
+        <div style="margin-top:14px;font-weight:600;font-size:13px">Never say</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:6px">
+          <label style="font-size:11px">Company name in messages<input id="ao-label" style="width:100%;font-size:12px"></label>
+          <label style="font-size:11px"><input type="checkbox" id="ao-noprice"> No pricing in writing</label>
+          <label style="font-size:11px">Never say (one per line; re: for a pattern)<textarea id="ao-phrases" rows="4" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Never name (former customers, others)<textarea id="ao-names" rows="4" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Competitors that may be named<textarea id="ao-allow" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Facts to keep to exactly<textarea id="ao-facts" rows="3" style="width:100%;font-size:12px"></textarea></label>
+        </div>
+        <div class="row" style="gap:8px;margin-top:8px">
+          <button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="aoSaveRules('${org.org_id}')">Save rules</button>
+          <button class="btn btn-sm" style="width:auto;padding:6px 12px;background:transparent;border:1px solid var(--gold2);color:var(--gold2)" onclick="aoOptouts('${org.org_id}')">Download this week's opt-outs</button>
+          <span id="ao-msg" style="font-size:12px"></span>
+        </div>
       </div>
       <div class="card">
         <div class="card-title">Feature flags</div>
@@ -1252,6 +1279,55 @@ function addStage(){
 // Page-wide, not per-section: mapping every field to its section is a bigger
 // change than this layout pass and is deliberately not smuggled in here.
 function markDirty(){ setSaveStatus('Unsaved changes',''); }
+// ── Drop AO: never contact, never say ──
+async function aoLoad(orgId){
+  const el=$('ao-counts'); if(!el) return;
+  const d=await edgeCall('exclusions_summary',{org_id:orgId});
+  if(!d||!d.ok){el.textContent=(d&&d.error)||'Could not load.';return}
+  if(!d.ready){el.textContent=d.note;return}
+  const c=d.counts||{}, L={domain:'domains',email:'emails',company:'companies',title:'titles',linkedin:'LinkedIn profiles'};
+  const parts=Object.keys(L).filter(k=>c[k]).map(k=>(c[k]).toLocaleString()+' '+L[k]);
+  el.innerHTML=(parts.length?'On the list: <b>'+parts.join(', ')+'</b>':'Nothing on the list yet.')+(d.sources&&d.sources.length?' · from '+d.sources.map(esc).join(', '):'')+(parts.length?' · <a href="#" onclick="aoClear(\''+orgId+'\');return false" style="color:var(--coral)">Clear all</a>':'');
+  const r=await edgeCall('rules_get',{org_id:orgId}); const R=(r&&r.rules)||{};
+  const setv=(id,v)=>{const x=$(id);if(x)x.value=Array.isArray(v)?v.join('\n'):(v||'')};
+  setv('ao-label',R.label);setv('ao-phrases',R.forbid_phrases);setv('ao-names',R.forbid_names);setv('ao-allow',R.allow_competitors);setv('ao-facts',R.required_facts);
+  if($('ao-noprice'))$('ao-noprice').checked=!!R.no_pricing;
+}
+function aoCells(text){
+  const out=[];let cur='',q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true; else if(ch===','||ch==='\n'||ch==='\r'||ch===';'||ch==='\t'){if(cur.trim())out.push(cur.trim());cur=''} else cur+=ch}
+  if(cur.trim())out.push(cur.trim());
+  return out;
+}
+async function aoUpload(orgId){
+  const f=$('ao-file').files[0], kind=$('ao-kind').value, src=$('ao-source').value.trim();
+  const P=$('ao-prog'); if(!f){P.textContent='Choose a CSV first.';return}
+  let vals=aoCells(await f.text());
+  if(kind==='auto') vals=vals.filter(v=>/@|\./.test(v)&&!/\s/.test(v)); // headers and names are not addresses
+  if(kind==='company'||kind==='title') vals=vals.filter(v=>!/^(company|companies|name|account|title|domain|email)s?$/i.test(v));
+  let done=0, added=0;
+  for(let i=0;i<vals.length;i+=4000){
+    P.textContent='Importing '+Math.min(vals.length,i+4000).toLocaleString()+' of '+vals.length.toLocaleString()+'…';
+    const d=await edgeCall('exclusions_import',{org_id:orgId,kind,source:src||f.name,values:vals.slice(i,i+4000)});
+    if(!d||!d.ok){P.textContent=(d&&d.error)||'Import stopped.';aoLoad(orgId);return}
+    added+=d.added||0; done=i+4000;
+  }
+  P.textContent='Done: '+added.toLocaleString()+' entries from '+f.name+'.'; aoLoad(orgId);
+}
+async function aoClear(orgId){ if(!confirm('Clear the whole do-not-contact list for this company?'))return; await edgeCall('exclusions_clear',{org_id:orgId}); aoLoad(orgId); }
+async function aoSaveRules(orgId){
+  const g=id=>($(id)||{}).value||'';
+  const d=await edgeCall('rules_set',{org_id:orgId,rules:{label:g('ao-label'),forbid_phrases:g('ao-phrases'),forbid_names:g('ao-names'),allow_competitors:g('ao-allow'),required_facts:g('ao-facts'),no_pricing:!!($('ao-noprice')||{}).checked}});
+  $('ao-msg').textContent=d&&d.ok?d.note:((d&&d.error)||'Could not save.');
+}
+async function aoOptouts(orgId){
+  const d=await edgeCall('export_optouts',{org_id:orgId});
+  if(!d||!d.ok){$('ao-msg').textContent=(d&&d.error)||'Could not export.';return}
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([d.csv],{type:'text/csv'})); a.download=d.filename; a.click();
+  $('ao-msg').textContent=d.count+' opt-outs since '+d.since.slice(0,10)+'.';
+}
 
 async function saveConfig(orgId){
   setSaveStatus('Saving…','');
