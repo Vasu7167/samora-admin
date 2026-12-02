@@ -547,7 +547,7 @@ function renderOrgPage(org, users, products=[], kv={}){
   const stages=s.deal_stages||[{key:'prospective',label:'Prospective'},{key:'value_prop',label:'Value Prop'},{key:'commercial',label:'Commercial'}];
   const features=s.features||{};
   window.__orgFeatures = features;   // kept so saveConfig can merge, not replace
-  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} }, 0);
+  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} try { apLoad(org.org_id) } catch(e) {} }, 0);
   const roles=s.role_labels||{};
   const icp=s.icp_definition||{};
   _kvCache = kv || {};
@@ -881,6 +881,11 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div class="card-sub">What this company uses Samora for: email, LinkedIn, WhatsApp, any one, two or all three. At least one stays on.</div>
         ${CHANNEL_FLAGS.map(f=>`<div class="row"><div class="row-label"><b>${CHANNEL_INFO[f][0]}</b><div style="font-size:11px;opacity:.7;margin-top:2px;max-width:520px">${CHANNEL_INFO[f][1]}</div></div><button class="toggle ${(ADDON_FLAGS.has(f)?features[f]===true:features[f]!==false)?'on':'off'}" id="flag-${f}" aria-label="${CHANNEL_INFO[f][0]}" onclick="this.classList.toggle('on');this.classList.toggle('off');markDirty()"><div class="toggle-dot"></div></button></div>`).join('')}
         <div class="msg" id="chan-msg"></div>
+      </div>
+      <div class="card" id="ap-card">
+        <div class="card-title">Mailboxes people added</div>
+        <div class="card-sub">Inboxes that send SAMpaign email under their own sender name, beside each person's own mailbox. They are not seats.</div>
+        <div id="ap-body" style="font-size:12px">Loading…</div>
       </div>
       <div class="card" id="ao-card">
         <div class="card-title">Never contact, never say</div>
@@ -1279,6 +1284,17 @@ function addStage(){
 // Page-wide, not per-section: mapping every field to its section is a bigger
 // change than this layout pass and is deliberately not smuggled in here.
 function markDirty(){ setSaveStatus('Unsaved changes',''); }
+// ── Drop AP: mailboxes people added, and Google's 100 account limit ──
+async function apLoad(orgId){
+  const el=$('ap-body'); if(!el) return;
+  const d=await edgeCall('mailboxes_admin',{org_id:orgId});
+  if(!d||!d.ok){el.textContent=(d&&d.error)||'Could not load.';return}
+  if(!d.ready){el.textContent=d.note;return}
+  const g=d.google_accounts!=null?'<div style="margin:0 0 10px;padding:8px 10px;border-radius:10px;background:'+(d.google_accounts>=85?'rgba(122,36,84,.14)':'rgba(212,175,55,.10)')+'">Google accounts connected to SamoraOS, all companies: <b>'+d.google_accounts+' of '+d.google_limit+'</b>. Google allows 100 until the app is verified.</div>':'';
+  const st=m=>m.status==='reconnect'?'Connect again':m.status==='paused'?'Paused':m.resting?'Resting':'Sending';
+  const rows=(d.mailboxes||[]).map(m=>'<tr style="border-top:1px solid var(--border)"><td style="padding:8px 10px 8px 0;vertical-align:top"><b>'+esc(m.persona_name||m.email)+'</b><div style="opacity:.7">'+esc(m.email)+' · '+(m.provider==='microsoft'?'Outlook':'Gmail')+'</div></td><td style="padding:8px 10px 8px 0;vertical-align:top">'+esc(m.owner||'')+'</td><td style="padding:8px 10px 8px 0;vertical-align:top">'+esc(st(m))+(m.resting?'<div style="opacity:.7">'+esc(m.resting)+'</div>':'')+'</td><td style="padding:8px 10px 8px 0;vertical-align:top">'+(m.today?m.today.sent+' of '+m.today.cap:'')+'</td><td style="padding:8px 10px 8px 0;vertical-align:top">'+(m.week?m.week.sent+' sent'+(m.week.bounced?', '+m.week.bounced+' bounced':''):'')+'</td><td style="padding:8px 10px 8px 0;vertical-align:top">'+esc((m.campaigns||[]).map(c=>c.name).join(', '))+'</td></tr>').join('');
+  el.innerHTML=g+(rows?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="text-align:left;opacity:.7"><th>Inbox</th><th>Added by</th><th>State</th><th>Today</th><th>7 days</th><th>SAMpaigns</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'No one in this company has added a mailbox yet.');
+}
 // ── Drop AO: never contact, never say ──
 async function aoLoad(orgId){
   const el=$('ao-counts'); if(!el) return;
