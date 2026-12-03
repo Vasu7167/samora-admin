@@ -547,7 +547,7 @@ function renderOrgPage(org, users, products=[], kv={}){
   const stages=s.deal_stages||[{key:'prospective',label:'Prospective'},{key:'value_prop',label:'Value Prop'},{key:'commercial',label:'Commercial'}];
   const features=s.features||{};
   window.__orgFeatures = features;   // kept so saveConfig can merge, not replace
-  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} try { apLoad(org.org_id) } catch(e) {} try { aqLoad(org.org_id) } catch(e) {} }, 0);
+  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} try { apLoad(org.org_id) } catch(e) {} try { aqLoad(org.org_id) } catch(e) {} try { asLoad(org.org_id) } catch(e) {} try { atLoad(org.org_id) } catch(e) {} try { auLoad(org.org_id) } catch(e) {} }, 0);
   const roles=s.role_labels||{};
   const icp=s.icp_definition||{};
   _kvCache = kv || {};
@@ -694,6 +694,7 @@ function renderOrgPage(org, users, products=[], kv={}){
           <div class="card-title">Deal stages</div>
           <div id="stage-list">${stages.map((st,i)=>`<div class="stage-row" id="stg-${i}"><span class="stage-num">${i+1}</span><input class="stage-input" data-key="${st.key}" value="${esc(st.label)}" oninput="markDirty()"/><button class="stage-del" onclick="this.parentElement.remove();markDirty()">×</button></div>`).join('')}</div>
           <button onclick="addStage()" style="margin-top:6px;font-size:12px;padding:5px;border-radius:var(--r-sm);border:1px solid var(--border);background:transparent;color:var(--text3);cursor:pointer;width:100%">+ Add stage</button>
+          <button onclick="asPartnerStages()" title="For a company that recruits resellers: Contacted, Interested, NDA, Partner agreement, Trained, First deal" style="margin-top:6px;font-size:12px;padding:5px;border-radius:var(--r-sm);border:1px solid var(--border);background:transparent;color:var(--text3);cursor:pointer;width:100%">Use partner stages</button>
         </div>
         <div class="card">
           <div class="card-title">Revenue stream types</div>
@@ -881,6 +882,66 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div class="card-sub">What this company uses Samora for: email, LinkedIn, WhatsApp, any one, two or all three. At least one stays on.</div>
         ${CHANNEL_FLAGS.map(f=>`<div class="row"><div class="row-label"><b>${CHANNEL_INFO[f][0]}</b><div style="font-size:11px;opacity:.7;margin-top:2px;max-width:520px">${CHANNEL_INFO[f][1]}</div></div><button class="toggle ${(ADDON_FLAGS.has(f)?features[f]===true:features[f]!==false)?'on':'off'}" id="flag-${f}" aria-label="${CHANNEL_INFO[f][0]}" onclick="this.classList.toggle('on');this.classList.toggle('off');markDirty()"><div class="toggle-dot"></div></button></div>`).join('')}
         <div class="msg" id="chan-msg"></div>
+      </div>
+      <div class="card" id="au-card">
+        <div class="card-title">Named-account programme: guided setup</div>
+        <div class="card-sub">One path for customer success, the same for a pilot and live use: S1 to S10, then Ready to send. Customers connect their own inboxes and LinkedIn from the links below; nobody here handles a password.</div>
+        <div id="au-ready" style="margin:8px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);font-size:13px"></div>
+        <div id="au-steps" style="display:grid;gap:6px;font-size:12px"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:12px">
+          <label style="font-size:11px">Connect your inboxes (send to each person who sends)<input id="au-link-in" readonly style="width:100%;font-size:12px" onclick="this.select()"></label>
+          <label style="font-size:11px">Connect LinkedIn<input id="au-link-li" readonly style="width:100%;font-size:12px" onclick="this.select()"></label>
+        </div>
+        <div style="margin-top:14px;font-size:12px;font-weight:600">S3. Named accounts</div>
+        <div id="au-acc-sum" style="font-size:12px;opacity:.85;margin:4px 0 6px"></div>
+        <label style="font-size:11px;display:block">Paste accounts, one per line: company, domain, owner email, segment<textarea id="au-imp" rows="4" style="width:100%;font-size:12px;font-family:Menlo,Consolas,monospace" placeholder="Acme Health, acmehealth.com, rep@customer.com, TPA"></textarea></label>
+        <label style="font-size:12px;display:flex;gap:8px;align-items:center;margin-top:4px"><input type="checkbox" id="au-imp-rm"> This is the whole list: remove accounts that are not in it (their history is kept)</label>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="auImport('${org.org_id}')">Import accounts</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auShowAccounts('${org.org_id}')">Show accounts</button><span id="au-imp-msg" style="font-size:12px"></span></div>
+        <div id="au-acc-list" style="margin-top:8px"></div>
+        <div style="margin-top:14px;font-size:12px;font-weight:600">Programme</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:4px">
+          <label style="font-size:11px">Goal (each SAMpaign's goal)<textarea id="au-goal" rows="2" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Required roles per account (L3), one per line: name: words in the title<textarea id="au-roles" rows="3" style="width:100%;font-size:12px" placeholder="Champion: benefits, hr&#10;Technical: cto, engineering, it"></textarea></label>
+          <label style="font-size:11px">Touches per account per week (L4)<input id="au-cap" type="number" min="0" max="50" style="width:100%;font-size:12px" placeholder="No cap"></label>
+          <label style="font-size:11px">Pause windows (S9), one per line: from, to, why<textarea id="au-pause" rows="3" style="width:100%;font-size:12px" placeholder="2026-12-24, 2027-01-02, Holidays"></textarea></label>
+        </div>
+        <label style="font-size:12px;display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="au-split"> Split the accounts into matched groups by channel: email only, LinkedIn only, both</label>
+        <div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="auSaveProg('${org.org_id}')">Save programme</button><span id="au-prog-msg" style="font-size:12px"></span></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px">
+          <div><div style="font-size:12px;font-weight:600">S2. Profile from their package</div><textarea id="au-pkg" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the onboarding sheet or sales package text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','profile')">SAM, draft the profile</button></div><div id="au-pkg-out" style="font-size:12px;margin-top:6px"></div></div>
+          <div><div style="font-size:12px;font-weight:600">S5. Rules from their guardrails</div><textarea id="au-guard" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the guardrails file text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','rules')">SAM, propose rules</button></div><div id="au-guard-out" style="font-size:12px;margin-top:6px"></div></div>
+        </div>
+        <div style="margin-top:14px;font-size:12px;font-weight:600">Changes</div>
+        <div id="au-log" style="font-size:11px;opacity:.85;margin-top:4px;line-height:1.6"></div>
+      </div>
+      <div class="card" id="at-card">
+        <div class="card-title">Programme measure and scorecard</div>
+        <div class="card-sub">A pilot is a named-account programme with an end date and a success measure; live use keeps going. The scorecard counts from the start date: email against LinkedIn against the line, every mailbox, person and account. A view-only login (role: viewer) sees only the scorecard.</div>
+        <div id="at-stat" style="font-size:12px;margin:4px 0 10px;opacity:.9;line-height:1.55"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+          <label style="font-size:11px">Kind<select id="at-kind" class="sel" style="width:100%;font-size:12px"><option value="pilot">Pilot (ends)</option><option value="live">Live (keeps going)</option></select></label>
+          <label style="font-size:11px">Name<input id="at-name" style="width:100%;font-size:12px" placeholder="e.g. Bindbee pilot"></label>
+          <label style="font-size:11px">Start<input id="at-start" type="date" style="width:100%;font-size:12px"></label>
+          <label style="font-size:11px">End (pilot)<input id="at-end" type="date" style="width:100%;font-size:12px"></label>
+          <label style="font-size:11px">Reply rate line, %<input id="at-target" type="number" step="0.1" min="0.1" max="50" style="width:100%;font-size:12px" placeholder="2.5"></label>
+          <label style="font-size:11px">Ideal, %<input id="at-ideal" type="number" step="0.1" min="0.1" max="50" style="width:100%;font-size:12px" placeholder="4"></label>
+          <label style="font-size:11px">Meetings target<input id="at-meet" type="number" min="0" style="width:100%;font-size:12px" placeholder="optional"></label>
+        </div>
+        <label style="font-size:11px;display:block;margin-top:10px">Weekly summary to (Mondays from 9, their time)<input id="at-to" style="width:100%;font-size:12px" placeholder="om@company.com, marketing@company.com"></label>
+        <label style="font-size:12px;display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="at-weekly" checked> Send the weekly summary</label>
+        <div style="font-size:11px;margin-top:10px">SAMpaigns counted <span style="opacity:.7">(none ticked: all of them)</span></div>
+        <div id="at-camps" style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px;font-size:12px;max-height:140px;overflow:auto"></div>
+        <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="atSave('${org.org_id}')">Save measure</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="atPreview('${org.org_id}')">Preview weekly email</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="atSendNow('${org.org_id}')">Send it now</button><span id="at-msg" style="font-size:12px"></span></div>
+        <div id="at-prev" style="margin-top:10px"></div>
+      </div>
+      <div class="card" id="as-card">
+        <div class="card-title">Partner recruitment</div>
+        <div class="card-sub">For a company that recruits dealers, distributors or integrators. SAMpaigns whose goal is to recruit partners write to the partner's business, never as a pitch to a buyer, and say only these terms.</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+          <label style="font-size:11px">What partners would resell<input id="as-product" style="width:100%;font-size:12px" placeholder="e.g. autonomous mobile robots for warehouses"></label>
+          <label style="font-size:11px">Partner terms SAM may mention (margin, territory, demo units, training)<textarea id="as-terms" rows="3" style="width:100%;font-size:12px" placeholder="Leave empty and SAM says terms are discussed on a call"></textarea></label>
+        </div>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="asSave('${org.org_id}')">Save partner recruitment</button><span id="as-msg" style="font-size:12px"></span></div>
       </div>
       <div class="card" id="aq-card">
         <div class="card-title">Handover and reply playbook</div>
@@ -1301,6 +1362,165 @@ function addStage(){
 // Page-wide, not per-section: mapping every field to its section is a bigger
 // change than this layout pass and is deliberately not smuggled in here.
 function markDirty(){ setSaveStatus('Unsaved changes',''); }
+// ── Drop AS: partner recruitment, and partner deal stages ──
+// ── Drop AU: the named-account programme ──────────────────────────────────
+let AU={};
+const auE=atEsc;
+async function auLoad(orgId){
+  const d=await edgeCall('au_setup_get',{org_id:orgId});
+  if(!d||!d.ok){if($('au-ready'))$('au-ready').textContent=(d&&d.error)||'';return}
+  AU[orgId]=d; const P=d.programme||{};
+  const R=d.ready;
+  $('au-ready').style.borderColor=R.ok?'#2E7D4F':'#7A2454';
+  $('au-ready').innerHTML='<b>'+auE(R.label)+'</b>'+(R.ok?'':'<div style="opacity:.85;margin-top:2px">'+R.blockers.map(b=>'S'+b.step.slice(1)+': '+auE(b.text)).join('<br>')+'</div>')+
+    '<div class="row" style="gap:8px;margin-top:8px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" id="au-create" '+(R.ok?'':'disabled')+' onclick="auCreate(\''+orgId+'\')">Create the SAMpaigns</button><span id="au-create-msg" style="font-size:12px"></span></div>';
+  $('au-steps').innerHTML=d.steps.map((s,i)=>'<div style="display:flex;gap:8px;align-items:flex-start"><span style="font-weight:700;min-width:26px;color:'+(s.done?'#2E7D4F':s.blocking.length?'#B4507E':'var(--text3)')+'">'+(s.done?'Done':s.blocking.length?'Fix':'Todo')+'</span><div><b>S'+(i+1)+'. '+auE(s.title)+'</b> '+auE(s.detail)+s.blocking.map(b=>'<div style="color:#B4507E">'+auE(b)+'</div>').join('')+s.warn.map(w=>'<div style="opacity:.75">'+auE(w)+'</div>').join('')+(s.checklist?'<div style="opacity:.75">Checklist: '+s.checklist.map(auE).join('; ')+'.</div>':'')+'</div></div>').join('');
+  $('au-link-in').value=d.links.inboxes; $('au-link-li').value=d.links.linkedin;
+  $('au-acc-sum').textContent=d.accounts?d.accounts+' accounts in the programme.':'No accounts yet.';
+  $('au-goal').value=P.goal||''; $('au-cap').value=P.touch_cap_week||'';
+  $('au-roles').value=(P.roles||[]).map(r=>r.label+': '+r.terms.join(', ')).join('\n');
+  $('au-pause').value=(P.pause||[]).map(p=>p.from+', '+p.to+(p.label?', '+p.label:'')).join('\n');
+  $('au-split').checked=!!(P.split&&P.split.on);
+  if(P.profile_draft) auShowDraft(orgId,'profile',P.profile_draft.draft);
+  if(P.rules_draft) auShowDraft(orgId,'rules',P.rules_draft.draft);
+  $('au-log').innerHTML=(d.log||[]).map(l=>'<div>'+auE(String(l.at).slice(0,16).replace('T',' '))+' · '+auE(l.what)+' <span style="opacity:.6">'+auE(l.by)+'</span></div>').join('')||'Nothing yet.';
+}
+function auRows(t){
+  return String(t||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/\t|;|,/).map(x=>x.trim());const dom=p.find(x=>/\.[a-z]{2,}/i.test(x)&&!/@/.test(x))||'';const em=p.find(x=>/@/.test(x))||'';const rest=p.filter(x=>x&&x!==dom&&x!==em);return {company:rest[0]||'',domain:dom,owner_email:em,segment:rest[1]||''}});
+}
+async function auImport(orgId){
+  const rows=auRows($('au-imp').value); const m=$('au-imp-msg');
+  if(!rows.length){m.textContent='Paste at least one line.';return}
+  m.textContent='Importing…';
+  const d=await edgeCall('au_accounts_import',{org_id:orgId,rows,remove_missing:$('au-imp-rm').checked});
+  m.textContent=d&&d.ok?d.note+(d.invalid&&d.invalid.length?' No domain: '+d.invalid.slice(0,5).join(', ')+'.':'')+(d.no_owner&&d.no_owner.length?' Owner not found: '+d.no_owner.slice(0,5).join(', ')+'.':''):((d&&d.error)||'Could not import.');
+  if(d&&d.ok){$('au-imp').value='';auLoad(orgId)}
+}
+async function auShowAccounts(orgId){
+  const el=$('au-acc-list'); el.textContent='Reading…';
+  const d=await edgeCall('au_accounts_list',{org_id:orgId});
+  if(!d||!d.ok){el.textContent=(d&&d.error)||'';return}
+  const c=d.counts||{};
+  el.innerHTML='<div style="font-size:12px;margin-bottom:4px">'+Object.keys(d.status_labels).filter(k=>c[k]).map(k=>auE(d.status_labels[k])+' '+c[k]).join(' · ')+(d.coverage?' · fully covered '+d.coverage.full+' of '+d.coverage.of:'')+'</div><div style="max-height:320px;overflow:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="text-align:left;opacity:.7"><th>Account</th><th>Status</th><th>Coverage</th><th>Owner</th><th>Group</th></tr>'+
+    d.accounts.map(a=>'<tr style="border-top:1px solid var(--border)"><td>'+auE(a.name)+' <span style="opacity:.6">'+auE(a.domain)+'</span></td><td>'+auE(a.status_label)+' <span style="opacity:.6">'+auE(a.why)+'</span></td><td>'+(a.coverage?auE(a.coverage.label):'')+'</td><td>'+auE(a.owner||'none')+'</td><td>'+auE(a.group_label||'')+'</td></tr>').join('')+'</table></div>';
+}
+async function auSaveProg(orgId){
+  const roles=$('au-roles').value.split(/\r?\n/).map(l=>{const m=l.split(':');return m.length>1?{label:m[0].trim(),terms:m.slice(1).join(':').split(',').map(x=>x.trim()).filter(Boolean)}:null}).filter(Boolean);
+  const pause=$('au-pause').value.split(/\r?\n/).map(l=>{const p=l.split(',').map(x=>x.trim());return p[0]?{from:p[0],to:p[1]||p[0],label:p.slice(2).join(', ')}:null}).filter(Boolean);
+  const m=$('au-prog-msg'); m.textContent='Saving…';
+  const d=await edgeCall('au_programme_set',{org_id:orgId,goal:$('au-goal').value,roles,pause,touch_cap_week:Number($('au-cap').value)||null,split:{on:$('au-split').checked}});
+  m.textContent=d&&d.ok?'Saved.':((d&&d.error)||'Could not save.');
+  if(d&&d.ok)auLoad(orgId);
+}
+async function auDraft(orgId,kind){
+  const t=$(kind==='profile'?'au-pkg':'au-guard').value; const out=$(kind==='profile'?'au-pkg-out':'au-guard-out');
+  if(t.trim().length<40){out.textContent='Paste the text of the file: at least a few lines.';return}
+  out.textContent='SAM is reading…';
+  const d=await edgeCall(kind==='profile'?'au_profile_draft':'au_rules_propose',{org_id:orgId,text:t});
+  if(!d||!d.ok){out.textContent=(d&&d.error)||'SAM could not read it.';return}
+  auShowDraft(orgId,kind,d.draft);
+}
+function auShowDraft(orgId,kind,dr){
+  const out=$(kind==='profile'?'au-pkg-out':'au-guard-out'); if(!out)return;
+  AU['draft_'+kind]=dr;
+  const L=(lab,a)=>a&&a.length?'<div><b>'+lab+':</b> '+a.map(auE).join(', ')+'</div>':'';
+  if(kind==='profile'){
+    const i=dr.icp||{};
+    out.innerHTML='<div style="border:1px dashed var(--border);border-radius:8px;padding:8px"><b>SAM\'s draft, to check</b>'+L('Products',(dr.products||[]).map(p=>p.name+(p.description?' ('+p.description+')':'')))+L('Competitors',(dr.competitors||[]).map(c=>c.name))+L('Ideal customer',[i.ideal_use_case,(i.target_industries||[]).join(', '),(i.target_stakeholders||[]).join(', ')].filter(Boolean))+L('Proof',(dr.proof||[]).map(p=>p.title+': '+(p.headline||p.metric)))+
+      '<div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" style="width:auto;padding:5px 10px" onclick="auApply(\''+orgId+'\',\'profile\')">Apply the profile</button><span id="au-pkg-msg"></span></div></div>';
+  } else {
+    out.innerHTML='<div style="border:1px dashed var(--border);border-radius:8px;padding:8px"><b>SAM\'s proposal, to approve</b>'+L('Never say',dr.forbid_phrases)+L('Never name',dr.forbid_names)+L('Competitors that may be named',dr.allow_competitors)+L('Facts to keep to',dr.required_facts)+(dr.no_pricing?'<div><b>No pricing in writing</b></div>':'')+L('Do not contact',(dr.do_not_contact||[]).map(x=>x.value))+L('Already in another tool',dr.suppress)+
+      '<div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" style="width:auto;padding:5px 10px" onclick="auApply(\''+orgId+'\',\'rules\')">Approve and apply</button><span id="au-guard-msg"></span></div></div>';
+  }
+}
+async function auApply(orgId,kind){
+  const m=$(kind==='profile'?'au-pkg-msg':'au-guard-msg'); m.textContent='Applying…';
+  const d=await edgeCall(kind==='profile'?'au_profile_apply':'au_rules_apply',kind==='profile'?{org_id:orgId,draft:AU['draft_'+kind]}:{org_id:orgId,rules:AU['draft_'+kind]});
+  m.textContent=d&&d.ok?d.note:((d&&d.error)||'Could not apply.');
+  if(d&&d.ok)setTimeout(()=>auLoad(orgId),600);
+}
+async function auCreate(orgId){
+  const m=$('au-create-msg');
+  const p=await edgeCall('au_create_sampaigns',{org_id:orgId});
+  if(!p||!p.ok){m.textContent=(p&&p.error)||'Not ready.';return}
+  m.innerHTML=auE(p.note.replace(/ Press again with confirm to make them\.$/,''))+' <button class="btn btn-sm" style="width:auto;padding:3px 10px;margin-left:6px" id="au-create-yes">Make them</button> <button class="btn btn-sm btn-outline" style="width:auto;padding:3px 10px" id="au-create-no">Cancel</button>';
+  $('au-create-no').onclick=()=>{m.textContent=''};
+  $('au-create-yes').onclick=async()=>{m.textContent='Making them…';const d=await edgeCall('au_create_sampaigns',{org_id:orgId,confirm:true});const msg=d&&d.ok?(d.note+(d.failed&&d.failed.length?' Not made: '+d.failed.map(f=>f.owner+': '+f.error).join('; '):'')):((d&&d.error)||'Could not make them.');if(d&&d.ok)await auLoad(orgId);$('au-create-msg').textContent=msg};
+}
+// ── Drop AT: the programme measure and the scorecard ──────────────────────
+function atEsc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function atLoad(orgId){
+  const d=await edgeCall('at_measure_get',{org_id:orgId});
+  if(!d||!d.ok){const m=$('at-msg');if(m)m.textContent=(d&&d.error)||'';return}
+  const m=d.measure||{};
+  if($('at-kind'))$('at-kind').value=m.kind||'pilot';
+  if($('at-name'))$('at-name').value=m.name||'';
+  if($('at-start'))$('at-start').value=m.start||'';
+  if($('at-end'))$('at-end').value=m.end||'';
+  if($('at-target'))$('at-target').value=m.target_rate!=null?m.target_rate:'';
+  if($('at-ideal'))$('at-ideal').value=m.ideal_rate!=null?m.ideal_rate:'';
+  if($('at-meet'))$('at-meet').value=m.meetings_target!=null?m.meetings_target:'';
+  if($('at-to'))$('at-to').value=(m.weekly_to||[]).join(', ');
+  if($('at-weekly'))$('at-weekly').checked=d.measure?m.weekly_on!==false:true;
+  const pick=new Set(m.campaign_ids||[]);
+  if($('at-camps'))$('at-camps').innerHTML=(d.campaigns||[]).length?(d.campaigns||[]).map(c=>`<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="at-cb" value="${atEsc(c.id)}" ${pick.has(c.id)?'checked':''}> ${atEsc(c.name)}${c.archived?' <span style="opacity:.6">(archived)</span>':''}</label>`).join(''):'<span style="opacity:.7">No SAMpaigns yet.</span>';
+  atStat(orgId,!!d.measure);
+}
+async function atStat(orgId,has){
+  const el=$('at-stat'); if(!el)return;
+  if(!has){el.textContent='No measure yet. Without one the scorecard shows the last 30 days.';return}
+  const s=await edgeCall('at_scorecard',{org_id:orgId});
+  if(!s||!s.ok){el.textContent=(s&&s.error)||'';return}
+  const H=s.headline;
+  el.innerHTML='<b>'+atEsc((H.day&&H.of?'Day '+Math.min(H.day,H.of)+' of '+H.of+'. ':'')+H.verdict)+'</b><br>'+H.lines.map(atEsc).join('<br>');
+}
+function atRead(){
+  return { kind:$('at-kind').value, name:$('at-name').value, start:$('at-start').value, end:$('at-end').value,
+    target_rate:$('at-target').value, ideal_rate:$('at-ideal').value, meetings_target:$('at-meet').value,
+    weekly_to:$('at-to').value, weekly_on:$('at-weekly').checked,
+    campaign_ids:[...document.querySelectorAll('.at-cb:checked')].map(x=>x.value) };
+}
+async function atSave(orgId){
+  const m=$('at-msg'); m.textContent='Saving…';
+  const d=await edgeCall('at_measure_set',{org_id:orgId,measure:atRead()});
+  m.textContent=d&&d.ok?(d.note||'Saved.'):((d&&d.error)||'Could not save.');
+  if(d&&d.ok) atLoad(orgId);
+}
+async function atPreview(orgId){
+  const m=$('at-msg'); m.textContent='Building…';
+  const d=await edgeCall('at_weekly_preview',{org_id:orgId});
+  if(!d||!d.ok){m.textContent=(d&&d.error)||'Could not build it.';return}
+  m.textContent='';
+  $('at-prev').innerHTML='<div style="font-size:12px;margin-bottom:6px"><b>'+atEsc(d.subject)+'</b><br><span style="opacity:.7">To: '+atEsc((d.to||[]).join(', ')||'nobody yet')+'</span></div><iframe id="at-frame" sandbox="" title="Weekly email preview" style="width:100%;height:460px;border:1px solid var(--border);border-radius:10px;background:#fff"></iframe>';
+  $('at-frame').srcdoc=d.html;
+}
+async function atSendNow(orgId){
+  const to=$('at-to').value.split(/[,;\s]+/).filter(Boolean);
+  const m=$('at-msg');
+  if(!to.length){m.textContent='Add an address to send to.';return}
+  if(!confirmInline('at-msg','Send this week\'s summary to '+to.join(', ')+'?',()=>atSendGo(orgId,to)))return;
+}
+async function atSendGo(orgId,to){
+  const m=$('at-msg'); m.textContent='Sending…';
+  const d=await edgeCall('at_weekly_send',{org_id:orgId,send:true,to});
+  m.textContent=d&&d.ok?'Sent to '+d.sent_to.join(', ')+'.':((d&&d.error)||'Did not send.');
+}
+// Two clicks, no browser dialog: the first asks in the message line, the second sends.
+function confirmInline(id,q,go){
+  const m=$(id);
+  m.innerHTML=atEsc(q)+' <button class="btn btn-sm" style="width:auto;padding:3px 10px;margin-left:6px" id="'+id+'-yes">Send</button> <button class="btn btn-sm btn-outline" style="width:auto;padding:3px 10px" id="'+id+'-no">Cancel</button>';
+  $(id+'-yes').onclick=go; $(id+'-no').onclick=()=>{m.textContent=''};
+  return false;
+}
+async function asLoad(orgId){const d=await edgeCall('partner_admin_get',{org_id:orgId});if(!d||!d.ok){const m=$('as-msg');if(m)m.textContent=(d&&d.error)||'';return}if($('as-product'))$('as-product').value=d.product||'';if($('as-terms'))$('as-terms').value=d.terms||''}
+async function asSave(orgId){const d=await edgeCall('partner_admin_set',{org_id:orgId,product:($('as-product')||{}).value||'',terms:($('as-terms')||{}).value||''});const m=$('as-msg');if(m)m.textContent=d&&d.ok?'Saved.':((d&&d.error)||'Could not save.')}
+function asPartnerStages(){
+  const list=$('stage-list');if(!list)return;
+  if(list.querySelectorAll('.stage-row').length&&!confirm('Replace the deal stages with partner stages (Contacted, Interested, NDA, Partner agreement, Trained, First deal)? Save to keep them.'))return;
+  const P=[['partner_contacted','Contacted'],['partner_interested','Interested'],['partner_nda','NDA'],['partner_agreement','Partner agreement'],['partner_trained','Trained'],['partner_first_deal','First deal']];
+  list.innerHTML=P.map((x,i)=>'<div class="stage-row" id="stg-'+i+'"><span class="stage-num">'+(i+1)+'</span><input class="stage-input" data-key="'+x[0]+'" value="'+x[1]+'" oninput="markDirty()"/><button class="stage-del" onclick="this.parentElement.remove();markDirty()">×</button></div>').join('');
+  markDirty();
+}
 // ── Drop AQ: handover and reply playbook ──
 const AQ_PB_HINT={send_times:'e.g. our booking link, or leave empty for two times in their hours',coverage:'e.g. We are checking with the integrations team and will confirm within a day.',send_something:'e.g. the demo video and case study links',pricing:'e.g. Pricing depends on the number of employers connected; we walk through it on a first call.',security:'e.g. SOC 2 Type II, HIPAA, ISO 27001, GDPR, and the trust page link'};
 async function aqLoad(orgId){
@@ -1458,7 +1678,7 @@ function _xlMsg(text, ok){ const m=$('xl-msg'); if(m){ m.textContent=text; m.cla
 // Roles Samora actually understands. An org's own internal job titles are a
 // different thing and belong in Full Name, which is why this is a closed
 // dropdown in the sheet rather than free text.
-const XL_ROLE_OPTIONS = ['sdr','ae','member','manager','director','executive','admin'];
+const XL_ROLE_OPTIONS = ['sdr','ae','member','manager','director','executive','admin','viewer'];
 const XL_HDR_BG = 'FF0F0E0B';  // brand canvas, near black
 const XL_HDR_FG = 'FFC49A2A';  // brand gold
 
@@ -1827,7 +2047,7 @@ function showAddUserModal(orgId){
     <div class="f"><label>Temp password * (they can change later)</label><input id="mu-pass" type="text" value="${generatePass()}"/></div>
     <div class="grid2">
       <div class="f"><label>Name</label><input id="mu-name" placeholder="Full name"/></div>
-      <div class="f"><label>Role</label><select id="mu-role" class="sel" style="width:100%"><option value="sdr">SDR (Tier 1)</option><option value="ae">AE (Tier 1)</option><option value="manager">Manager (Tier 2)</option><option value="director">Director (Tier 3)</option><option value="executive">CXO (Tier 4)</option><option value="admin">Company Admin (Tier 5)</option></select></div>
+      <div class="f"><label>Role</label><select id="mu-role" class="sel" style="width:100%"><option value="sdr">SDR (Tier 1)</option><option value="ae">AE (Tier 1)</option><option value="manager">Manager (Tier 2)</option><option value="director">Director (Tier 3)</option><option value="executive">CXO (Tier 4)</option><option value="admin">Company Admin (Tier 5)</option><option value="viewer">View only (scorecard)</option></select></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:16px"><button class="btn" onclick="createUser('${orgId}')">Create user</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div>
     <div class="msg" id="mu-msg"></div>
@@ -1842,10 +2062,10 @@ function generatePass(){return 'Sam'+Math.random().toString(36).slice(2,8)+'!'}
 function showAddPeopleModal(orgId){
   $('modal-root').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal wide">
     <h3>Add people</h3>
-    <div class="card-sub">One person per line: <b>email, name, role</b>. Name and role are optional. Roles: sdr, ae, manager, director, executive, admin.</div>
+    <div class="card-sub">One person per line: <b>email, name, role</b>. Name and role are optional. Roles: sdr, ae, manager, director, executive, admin, viewer (sees only the scorecard).</div>
     <div class="f"><textarea id="ap-lines" rows="8" placeholder="priya@company.com, Priya Sharma, sdr&#10;rahul@company.com, Rahul Mehta, ae&#10;neha@company.com" style="font-size:13px;line-height:1.6;font-family:Menlo,Consolas,monospace"></textarea></div>
     <div class="grid2">
-      <div class="f"><label>Default role</label><select id="ap-role" class="sel" style="width:100%"><option value="sdr">SDR (Tier 1)</option><option value="ae">AE (Tier 1)</option><option value="manager">Manager (Tier 2)</option><option value="director">Director (Tier 3)</option><option value="executive">CXO (Tier 4)</option><option value="admin">Company Admin (Tier 5)</option></select></div>
+      <div class="f"><label>Default role</label><select id="ap-role" class="sel" style="width:100%"><option value="sdr">SDR (Tier 1)</option><option value="ae">AE (Tier 1)</option><option value="manager">Manager (Tier 2)</option><option value="director">Director (Tier 3)</option><option value="executive">CXO (Tier 4)</option><option value="admin">Company Admin (Tier 5)</option><option value="viewer">View only (scorecard)</option></select></div>
       <div class="f" style="display:flex;flex-direction:column;gap:6px;justify-content:flex-end;font-size:12px">
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ap-welcome" checked> Send each person a welcome email from Sam</label>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ap-restore" checked> Restore anyone archived instead of creating a duplicate</label>
@@ -1857,7 +2077,7 @@ function showAddPeopleModal(orgId){
   </div></div>`;
 }
 function _parsePeopleLines(text, defRole){
-  const roles=['sdr','ae','member','manager','director','executive','admin'];
+  const roles=['sdr','ae','member','manager','director','executive','admin','viewer'];
   return String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
     const parts=l.split(/[,\t;]/).map(x=>x.trim()).filter(x=>x!=='');
     const email=(parts.find(p=>/@/.test(p))||'').toLowerCase();
@@ -2166,7 +2386,7 @@ async function saveSeatLimit(orgId){
   // The org's own names for roles (org_settings.role_labels, edited in Samora
   // admin) replace these defaults wherever a role is shown or picked.
   var ROLE_DEFAULT = { sdr: 'SDR', ae: 'AE', manager: 'Manager', director: 'Director', executive: 'Executive',
-                     member: 'Member (old role)', admin: 'Admin (old role)', super_admin: 'Account owner' };
+                     member: 'Member (old role)', admin: 'Admin (old role)', super_admin: 'Account owner', viewer: 'View only (scorecard)' };
   function applyRoleLabels(map) {
     Object.keys(ROLE_LABEL).forEach(function (k) { delete ROLE_LABEL[k]; });
     Object.keys(ROLE_DEFAULT).forEach(function (k) { ROLE_LABEL[k] = ROLE_DEFAULT[k]; });
@@ -2177,7 +2397,7 @@ async function saveSeatLimit(orgId){
     if (typeof map.member === 'string' && map.member.trim()) ROLE_LABEL.member = map.member.trim().slice(0, 40) + ' (old role)';
   }
   var ROLE_LABEL = { sdr: 'SDR', ae: 'AE', manager: 'Manager', director: 'Director', executive: 'Executive',
-                     member: 'Member (old role)', admin: 'Admin (old role)', super_admin: 'Account owner' };
+                     member: 'Member (old role)', admin: 'Admin (old role)', super_admin: 'Account owner', viewer: 'View only (scorecard)' };
   var WHY_LABEL = { self: 'Themselves', org: 'Whole organisation', team: 'In their team', shared: 'Shared', shared_team: 'Shared, with team' };
 
   function h(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
