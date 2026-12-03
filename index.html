@@ -402,7 +402,16 @@ input,select,button,textarea{font-family:var(--font)}
 // platform admin turning discovery_mode on in SQL would have lost it the first
 // time someone edited an unrelated setting.
 const FEATURE_FLAGS = ['sam_intelligence','account_coverage','intent_vs_reality',
-                       'account_intel_ai','digest_reports','deal_signals','discovery_mode','linkedin_automation','research_first'];
+                       'account_intel_ai','digest_reports','deal_signals','discovery_mode','research_first'];
+// Drop AN (2026-12-01): the outreach channels a company buys, in any mix.
+// Email is on unless switched off. LinkedIn is the LinkedIn Automation add-on.
+// WhatsApp (SAM writes, the rep sends from their own phone) is off unless on.
+const CHANNEL_FLAGS = ['channel_email', 'linkedin_automation', 'channel_whatsapp'];
+const CHANNEL_INFO = {
+  channel_email:       ['Email', 'SAM writes and sends email sequences from each rep\'s mailbox. Off: nothing is emailed; anything already queued waits.'],
+  linkedin_automation: ['LinkedIn', 'Visits, invites and messages through the Samora plugin. The LinkedIn Automation add-on.'],
+  channel_whatsapp:    ['WhatsApp', 'SAM writes, the rep sends from their own WhatsApp, to people who already know them. Nothing is sent by Samora.']
+};
 // Add-ons are OFF unless switched on. Every other flag above is on unless
 // switched off. linkedin_automation is set for every existing org by
 // linkedin_plans_scorecard_2026-10-03.sql (on where LinkedIn was in use).
@@ -410,7 +419,7 @@ const FEATURE_FLAGS = ['sam_intelligence','account_coverage','intent_vs_reality'
 // switched on, the same as the edge function reads it.
 // research_first (Drop AA, 2026-11-12): SAM reads each LinkedIn profile and
 // recent posts before it writes. Premium, off unless switched on here.
-const ADDON_FLAGS = new Set(['linkedin_automation', 'discovery_mode', 'research_first']);
+const ADDON_FLAGS = new Set(['linkedin_automation', 'discovery_mode', 'research_first', 'channel_whatsapp']);
 const FEATURE_LABELS = {
   sam_intelligence:  'SAM Intelligence',
   account_coverage:  'Coverage tracking',
@@ -538,6 +547,7 @@ function renderOrgPage(org, users, products=[], kv={}){
   const stages=s.deal_stages||[{key:'prospective',label:'Prospective'},{key:'value_prop',label:'Value Prop'},{key:'commercial',label:'Commercial'}];
   const features=s.features||{};
   window.__orgFeatures = features;   // kept so saveConfig can merge, not replace
+  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} try { apLoad(org.org_id) } catch(e) {} try { aqLoad(org.org_id) } catch(e) {} }, 0);
   const roles=s.role_labels||{};
   const icp=s.icp_definition||{};
   _kvCache = kv || {};
@@ -865,6 +875,60 @@ function renderOrgPage(org, users, products=[], kv={}){
           Upload writes Users and Products. Competitors need the upsert_competitor action before they can be imported. ICP, thresholds, notification rules and revenue streams export for reference but are not importable yet.
         </div>
         <div class="msg" id="xl-msg"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Outreach channels</div>
+        <div class="card-sub">What this company uses Samora for: email, LinkedIn, WhatsApp, any one, two or all three. At least one stays on.</div>
+        ${CHANNEL_FLAGS.map(f=>`<div class="row"><div class="row-label"><b>${CHANNEL_INFO[f][0]}</b><div style="font-size:11px;opacity:.7;margin-top:2px;max-width:520px">${CHANNEL_INFO[f][1]}</div></div><button class="toggle ${(ADDON_FLAGS.has(f)?features[f]===true:features[f]!==false)?'on':'off'}" id="flag-${f}" aria-label="${CHANNEL_INFO[f][0]}" onclick="this.classList.toggle('on');this.classList.toggle('off');markDirty()"><div class="toggle-dot"></div></button></div>`).join('')}
+        <div class="msg" id="chan-msg"></div>
+      </div>
+      <div class="card" id="aq-card">
+        <div class="card-title">Handover and reply playbook</div>
+        <div class="card-sub">Where a hot lead goes, and how SAM answers the common replies. The card goes by email to the addresses below with the person, why now, both channels, the conversation and when to call; all outreach to them stops.</div>
+        <div id="aq-stat" style="font-size:12px;margin:4px 0 10px;opacity:.85"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+          <label style="font-size:11px">Team name (shown as "Hand to …")<input id="aq-label" style="width:100%;font-size:12px" placeholder="e.g. Bindbee"></label>
+          <label style="font-size:11px">Handover addresses (one per line, up to 5)<textarea id="aq-to" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">WhatsApp number for the card (optional; the rep sends it)<input id="aq-wa" style="width:100%;font-size:12px" placeholder="+1 415 555 0199"></label>
+          <label style="font-size:11px">Booking link (optional, https)<input id="aq-book" style="width:100%;font-size:12px"></label>
+          <label style="font-size:11px">Always hand over when they mention (one per line)<textarea id="aq-trig" rows="5" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px;display:flex;gap:6px;align-items:flex-start"><input type="checkbox" id="aq-auto" style="margin-top:2px"> <span>Hand over hot replies automatically: interested, asking for times, or one of these mentions. Off: SAM suggests it and the rep sends it.</span></label>
+        </div>
+        <div style="margin-top:14px;font-weight:600;font-size:13px">Reply playbook</div>
+        <div style="font-size:11px;opacity:.75;margin:2px 0 6px">What SAM may say for each kind of reply. Leave empty for SAM's safe default: two times for a call, no price in writing, a holding reply when it is not sure.</div>
+        <div id="aq-pb" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"></div>
+        <div class="row" style="gap:8px;margin-top:8px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="aqSave('${org.org_id}')">Save handover and playbook</button><span id="aq-msg" style="font-size:12px"></span></div>
+      </div>
+      <div class="card" id="ap-card">
+        <div class="card-title">Mailboxes people added</div>
+        <div class="card-sub">Inboxes that send SAMpaign email under their own sender name, beside each person's own mailbox. They are not seats.</div>
+        <div id="ap-body" style="font-size:12px">Loading…</div>
+      </div>
+      <div class="card" id="ao-card">
+        <div class="card-title">Never contact, never say</div>
+        <div class="card-sub">The company's do-not-contact list and the words SAM must never use. Checked when people are found, before anyone is revealed, when SAM writes, and before every email and LinkedIn step goes.</div>
+        <div id="ao-counts" style="font-size:12px;margin:6px 0 10px;opacity:.85">Loading…</div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          <input type="file" id="ao-file" accept=".csv,.txt" style="font-size:12px;max-width:260px">
+          <select id="ao-kind" style="font-size:12px"><option value="auto">Emails and domains</option><option value="company">Company names</option><option value="title">Job titles to exclude</option><option value="linkedin">LinkedIn profiles (other tools' leads)</option></select>
+          <input id="ao-source" placeholder="Label, e.g. Do-not-contact list" style="font-size:12px;min-width:200px">
+          <button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="aoUpload('${org.org_id}')">Import</button>
+        </div>
+        <div id="ao-prog" style="font-size:12px;margin-top:6px"></div>
+        <div style="margin-top:14px;font-weight:600;font-size:13px">Never say</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:6px">
+          <label style="font-size:11px">Company name in messages<input id="ao-label" style="width:100%;font-size:12px"></label>
+          <label style="font-size:11px"><input type="checkbox" id="ao-noprice"> No pricing in writing</label>
+          <label style="font-size:11px">Never say (one per line; re: for a pattern)<textarea id="ao-phrases" rows="4" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Never name (former customers, others)<textarea id="ao-names" rows="4" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Competitors that may be named<textarea id="ao-allow" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Facts to keep to exactly<textarea id="ao-facts" rows="3" style="width:100%;font-size:12px"></textarea></label>
+        </div>
+        <div class="row" style="gap:8px;margin-top:8px">
+          <button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="aoSaveRules('${org.org_id}')">Save rules</button>
+          <button class="btn btn-sm" style="width:auto;padding:6px 12px;background:transparent;border:1px solid var(--gold2);color:var(--gold2)" onclick="aoOptouts('${org.org_id}')">Download this week's opt-outs</button>
+          <span id="ao-msg" style="font-size:12px"></span>
+        </div>
       </div>
       <div class="card">
         <div class="card-title">Feature flags</div>
@@ -1237,6 +1301,83 @@ function addStage(){
 // Page-wide, not per-section: mapping every field to its section is a bigger
 // change than this layout pass and is deliberately not smuggled in here.
 function markDirty(){ setSaveStatus('Unsaved changes',''); }
+// ── Drop AQ: handover and reply playbook ──
+const AQ_PB_HINT={send_times:'e.g. our booking link, or leave empty for two times in their hours',coverage:'e.g. We are checking with the integrations team and will confirm within a day.',send_something:'e.g. the demo video and case study links',pricing:'e.g. Pricing depends on the number of employers connected; we walk through it on a first call.',security:'e.g. SOC 2 Type II, HIPAA, ISO 27001, GDPR, and the trust page link'};
+async function aqLoad(orgId){
+  const d=await edgeCall('handover_admin_get',{org_id:orgId}); if(!d||!d.ok){const m=$('aq-msg');if(m)m.textContent=(d&&d.error)||'Could not load.';return}
+  const c=d.config||{}; const setv=(id,v)=>{const x=$(id);if(x)x.value=Array.isArray(v)?v.join('\n'):(v||'')};
+  setv('aq-label',c.label);setv('aq-to',c.to);setv('aq-wa',c.whatsapp);setv('aq-book',c.booking_link);setv('aq-trig',c.triggers);if($('aq-auto'))$('aq-auto').checked=!!c.auto;
+  const st=$('aq-stat'); if(st) st.innerHTML=(c.to&&c.to.length?'Set up: hot leads go to <b>'+esc(c.to.join(', '))+'</b>'+(c.auto?', automatically':'')+'.':'Not set up yet: no one is offered a handover.')+(d.handed?' Handed over so far: <b>'+d.handed+'</b>'+(d.auto_handed?' ('+d.auto_handed+' by SAM)':'')+'.':'');
+  const pb=$('aq-pb'); if(pb) pb.innerHTML=(d.kinds||[]).map(k=>{const v=(d.playbook||{})[k.key]||{};return '<label style="font-size:11px"><span style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="aq-on-'+k.key+'" '+(v.on!==false?'checked':'')+'> '+esc(k.label)+'</span><textarea id="aq-pb-'+k.key+'" rows="3" style="width:100%;font-size:12px" placeholder="'+esc(AQ_PB_HINT[k.key]||'')+'">'+esc(v.text||'')+'</textarea></label>'}).join('');
+}
+async function aqSave(orgId){
+  const lines=id=>String(($(id)||{}).value||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const kinds=['send_times','coverage','send_something','pricing','security'];
+  const playbook={}; kinds.forEach(k=>{playbook[k]={on:!!($('aq-on-'+k)||{}).checked,text:String(($('aq-pb-'+k)||{}).value||'')}});
+  const d=await edgeCall('handover_admin_set',{org_id:orgId,config:{label:($('aq-label')||{}).value||'',to:lines('aq-to'),whatsapp:($('aq-wa')||{}).value||'',booking_link:($('aq-book')||{}).value||'',auto:!!($('aq-auto')||{}).checked,triggers:lines('aq-trig')},playbook});
+  const m=$('aq-msg'); if(m) m.textContent=d&&d.ok?'Saved.':((d&&d.error)||'Could not save.');
+  if(d&&d.ok) aqLoad(orgId);
+}
+// ── Drop AP: mailboxes people added, and Google's 100 account limit ──
+async function apLoad(orgId){
+  const el=$('ap-body'); if(!el) return;
+  const d=await edgeCall('mailboxes_admin',{org_id:orgId});
+  if(!d||!d.ok){el.textContent=(d&&d.error)||'Could not load.';return}
+  if(!d.ready){el.textContent=d.note;return}
+  const g=d.google_accounts!=null?'<div style="margin:0 0 10px;padding:8px 10px;border-radius:10px;background:'+(d.google_accounts>=85?'rgba(122,36,84,.14)':'rgba(212,175,55,.10)')+'">Google accounts connected to SamoraOS, all companies: <b>'+d.google_accounts+' of '+d.google_limit+'</b>. Google allows 100 until the app is verified.</div>':'';
+  const st=m=>m.status==='reconnect'?'Connect again':m.status==='paused'?'Paused':m.resting?'Resting':'Sending';
+  const rows=(d.mailboxes||[]).map(m=>'<tr style="border-top:1px solid var(--border)"><td style="padding:8px 10px 8px 0;vertical-align:top"><b>'+esc(m.persona_name||m.email)+'</b><div style="opacity:.7">'+esc(m.email)+' · '+(m.provider==='microsoft'?'Outlook':'Gmail')+'</div></td><td style="padding:8px 10px 8px 0;vertical-align:top">'+esc(m.owner||'')+'</td><td style="padding:8px 10px 8px 0;vertical-align:top">'+esc(st(m))+(m.resting?'<div style="opacity:.7">'+esc(m.resting)+'</div>':'')+'</td><td style="padding:8px 10px 8px 0;vertical-align:top">'+(m.today?m.today.sent+' of '+m.today.cap:'')+'</td><td style="padding:8px 10px 8px 0;vertical-align:top">'+(m.week?m.week.sent+' sent'+(m.week.bounced?', '+m.week.bounced+' bounced':''):'')+'</td><td style="padding:8px 10px 8px 0;vertical-align:top">'+esc((m.campaigns||[]).map(c=>c.name).join(', '))+'</td></tr>').join('');
+  el.innerHTML=g+(rows?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="text-align:left;opacity:.7"><th>Inbox</th><th>Added by</th><th>State</th><th>Today</th><th>7 days</th><th>SAMpaigns</th></tr></thead><tbody>'+rows+'</tbody></table></div>':'No one in this company has added a mailbox yet.');
+}
+// ── Drop AO: never contact, never say ──
+async function aoLoad(orgId){
+  const el=$('ao-counts'); if(!el) return;
+  const d=await edgeCall('exclusions_summary',{org_id:orgId});
+  if(!d||!d.ok){el.textContent=(d&&d.error)||'Could not load.';return}
+  if(!d.ready){el.textContent=d.note;return}
+  const c=d.counts||{}, L={domain:'domains',email:'emails',company:'companies',title:'titles',linkedin:'LinkedIn profiles'};
+  const parts=Object.keys(L).filter(k=>c[k]).map(k=>(c[k]).toLocaleString()+' '+L[k]);
+  el.innerHTML=(parts.length?'On the list: <b>'+parts.join(', ')+'</b>':'Nothing on the list yet.')+(d.sources&&d.sources.length?' · from '+d.sources.map(esc).join(', '):'')+(parts.length?' · <a href="#" onclick="aoClear(\''+orgId+'\');return false" style="color:var(--coral)">Clear all</a>':'');
+  const r=await edgeCall('rules_get',{org_id:orgId}); const R=(r&&r.rules)||{};
+  const setv=(id,v)=>{const x=$(id);if(x)x.value=Array.isArray(v)?v.join('\n'):(v||'')};
+  setv('ao-label',R.label);setv('ao-phrases',R.forbid_phrases);setv('ao-names',R.forbid_names);setv('ao-allow',R.allow_competitors);setv('ao-facts',R.required_facts);
+  if($('ao-noprice'))$('ao-noprice').checked=!!R.no_pricing;
+}
+function aoCells(text){
+  const out=[];let cur='',q=false;
+  for(let i=0;i<text.length;i++){const ch=text[i];
+    if(q){if(ch==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true; else if(ch===','||ch==='\n'||ch==='\r'||ch===';'||ch==='\t'){if(cur.trim())out.push(cur.trim());cur=''} else cur+=ch}
+  if(cur.trim())out.push(cur.trim());
+  return out;
+}
+async function aoUpload(orgId){
+  const f=$('ao-file').files[0], kind=$('ao-kind').value, src=$('ao-source').value.trim();
+  const P=$('ao-prog'); if(!f){P.textContent='Choose a CSV first.';return}
+  let vals=aoCells(await f.text());
+  if(kind==='auto') vals=vals.filter(v=>/@|\./.test(v)&&!/\s/.test(v)); // headers and names are not addresses
+  if(kind==='company'||kind==='title') vals=vals.filter(v=>!/^(company|companies|name|account|title|domain|email)s?$/i.test(v));
+  let done=0, added=0;
+  for(let i=0;i<vals.length;i+=4000){
+    P.textContent='Importing '+Math.min(vals.length,i+4000).toLocaleString()+' of '+vals.length.toLocaleString()+'…';
+    const d=await edgeCall('exclusions_import',{org_id:orgId,kind,source:src||f.name,values:vals.slice(i,i+4000)});
+    if(!d||!d.ok){P.textContent=(d&&d.error)||'Import stopped.';aoLoad(orgId);return}
+    added+=d.added||0; done=i+4000;
+  }
+  P.textContent='Done: '+added.toLocaleString()+' entries from '+f.name+'.'; aoLoad(orgId);
+}
+async function aoClear(orgId){ if(!confirm('Clear the whole do-not-contact list for this company?'))return; await edgeCall('exclusions_clear',{org_id:orgId}); aoLoad(orgId); }
+async function aoSaveRules(orgId){
+  const g=id=>($(id)||{}).value||'';
+  const d=await edgeCall('rules_set',{org_id:orgId,rules:{label:g('ao-label'),forbid_phrases:g('ao-phrases'),forbid_names:g('ao-names'),allow_competitors:g('ao-allow'),required_facts:g('ao-facts'),no_pricing:!!($('ao-noprice')||{}).checked}});
+  $('ao-msg').textContent=d&&d.ok?d.note:((d&&d.error)||'Could not save.');
+}
+async function aoOptouts(orgId){
+  const d=await edgeCall('export_optouts',{org_id:orgId});
+  if(!d||!d.ok){$('ao-msg').textContent=(d&&d.error)||'Could not export.';return}
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([d.csv],{type:'text/csv'})); a.download=d.filename; a.click();
+  $('ao-msg').textContent=d.count+' opt-outs since '+d.since.slice(0,10)+'.';
+}
 
 async function saveConfig(orgId){
   setSaveStatus('Saving…','');
@@ -1245,9 +1386,14 @@ async function saveConfig(orgId){
   // in SQL, survives a save from an older panel instead of being silently
   // deleted by it.
   const features = Object.assign({}, (window.__orgFeatures || {}));
-  FEATURE_FLAGS.forEach(k=>{
+  FEATURE_FLAGS.concat(CHANNEL_FLAGS).forEach(k=>{
     const t=$('flag-'+k); if(t) features[k]=t.classList.contains('on');
   });
+  // At least one way to reach people.
+  if (CHANNEL_FLAGS.every(k=>$('flag-'+k)) && !CHANNEL_FLAGS.some(k=>features[k])) {
+    const m=$('chan-msg'); if(m){m.textContent='Keep at least one channel on: email, LinkedIn or WhatsApp.';m.className='msg err';}
+    setSaveStatus('Keep at least one channel on','err'); return;
+  }
   const stageInputs=document.querySelectorAll('#stage-list .stage-input');
   const deal_stages=Array.from(stageInputs).map((inp,i)=>({key:inp.dataset.key||'stage_'+i,label:inp.value.trim()||'Stage '+(i+1),color:''})).filter(st=>st.label);
   const streamRows=document.querySelectorAll('#stream-type-list .stage-row');
