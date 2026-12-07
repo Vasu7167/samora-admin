@@ -904,9 +904,18 @@ function renderOrgPage(org, users, products=[], kv={}){
           <label style="font-size:11px">Required roles per account (L3), one per line: name: words in the title<textarea id="au-roles" rows="3" style="width:100%;font-size:12px" placeholder="Champion: benefits, hr&#10;Technical: cto, engineering, it"></textarea></label>
           <label style="font-size:11px">Touches per account per week (L4)<input id="au-cap" type="number" min="0" max="50" style="width:100%;font-size:12px" placeholder="No cap"></label>
           <label style="font-size:11px">Pause windows (S9), one per line: from, to, why<textarea id="au-pause" rows="3" style="width:100%;font-size:12px" placeholder="2026-12-24, 2027-01-02, Holidays"></textarea></label>
+          <label style="font-size:11px">Days an account rests after no reply (L5)<input id="au-cool" type="number" min="1" max="730" style="width:100%;font-size:12px" placeholder="90"></label>
+          <label style="font-size:11px">Buying signals to flag (B10), one per line: name: what to look for<textarea id="au-sig" rows="3" style="width:100%;font-size:12px" placeholder="Hiring integration engineers: a job post for an HRIS or payroll integration engineer in the last 90 days"></textarea></label>
         </div>
         <label style="font-size:12px;display:flex;gap:8px;align-items:center;margin-top:6px"><input type="checkbox" id="au-split"> Split the accounts into matched groups by channel: email only, LinkedIn only, both</label>
         <div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="auSaveProg('${org.org_id}')">Save programme</button><span id="au-prog-msg" style="font-size:12px"></span></div>
+        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="avTwoStep('${org.org_id}','av_recycle','av-run-msg')">Re-engage accounts that are ready</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="avTwoStep('${org.org_id}','av_signals_scan','av-run-msg')">Check buying signals</button><span id="av-run-msg" style="font-size:12px"></span></div>
+        <div style="margin-top:14px;font-size:12px;font-weight:600">Programme summary (L8)</div>
+        <div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="avSummary('${org.org_id}')">Show summary</button><span style="font-size:11px;opacity:.75">The customer confirms it in the app, under SAMpaigns, Setup.</span></div>
+        <div id="av-sum" style="font-size:12px;margin-top:6px;line-height:1.55"></div>
+        <div style="margin-top:14px;font-size:12px;font-weight:600">Templates (L7)</div>
+        <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap"><input id="av-tname" placeholder="Template name" style="font-size:12px;width:220px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="avTplSave('${org.org_id}')">Save this programme as a template</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="avTplList('${org.org_id}')">Start from a template</button><span id="av-tpl-msg" style="font-size:12px"></span></div>
+        <div id="av-tpl" style="font-size:12px;margin-top:6px"></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px">
           <div><div style="font-size:12px;font-weight:600">S2. Profile from their package</div><textarea id="au-pkg" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the onboarding sheet or sales package text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','profile')">SAM, draft the profile</button></div><div id="au-pkg-out" style="font-size:12px;margin-top:6px"></div></div>
           <div><div style="font-size:12px;font-weight:600">S5. Rules from their guardrails</div><textarea id="au-guard" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the guardrails file text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','rules')">SAM, propose rules</button></div><div id="au-guard-out" style="font-size:12px;margin-top:6px"></div></div>
@@ -1363,6 +1372,39 @@ function addStage(){
 // change than this layout pass and is deliberately not smuggled in here.
 function markDirty(){ setSaveStatus('Unsaved changes',''); }
 // ── Drop AS: partner recruitment, and partner deal stages ──
+// ── Drop AV: re-engaging, signals, the summary and templates ─────────────
+async function avTwoStep(orgId,action,msgId){
+  const m=$(msgId); m.textContent='Checking…';
+  const p=await edgeCall(action,{org_id:orgId});
+  if(!p||!p.ok){m.textContent=(p&&p.error)||'Not now.';return}
+  if(!p.preview){m.textContent=p.note||'Nothing to do.';return}
+  m.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:3px 10px;margin-left:6px" id="'+msgId+'-yes">Go ahead</button> <button class="btn btn-sm btn-outline" style="width:auto;padding:3px 10px" id="'+msgId+'-no">Cancel</button>';
+  $(msgId+'-no').onclick=()=>{m.textContent=''};
+  $(msgId+'-yes').onclick=async()=>{m.textContent='Working…';const d=await edgeCall(action,{org_id:orgId,confirm:true});m.textContent=d&&d.ok?d.note:((d&&d.error)||'Did not work.');if(d&&d.ok)auLoad(orgId)};
+}
+async function avSummary(orgId){
+  const el=$('av-sum'); el.textContent='Building…';
+  const d=await edgeCall('av_summary_get',{org_id:orgId});
+  if(!d||!d.ok){el.textContent=(d&&d.error)||'';return}
+  el.innerHTML='<div style="opacity:.85">'+(d.confirmed?(d.confirmed.current?'Confirmed by '+atEsc(d.confirmed.by)+' on '+atEsc(String(d.confirmed.at).slice(0,10))+'.':'<b style="color:#B4507E">Changed since '+atEsc(d.confirmed.by)+' confirmed it:</b> '+d.changes_since.map(l=>atEsc(l.what)).join('; ')):'Not confirmed by the customer yet.')+'</div>'+
+    d.sections.map(x=>'<div style="margin-top:6px"><b>'+atEsc(x.title)+'</b><br>'+x.lines.map(atEsc).join('<br>')+'</div>').join('')+
+    '<div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 10px" id="av-sum-copy">Copy as text</button></div>';
+  $('av-sum-copy').onclick=async()=>{try{await navigator.clipboard.writeText(d.org+'\n\n'+d.text);$('av-sum-copy').textContent='Copied'}catch(e){}};
+}
+async function avTplSave(orgId){
+  const m=$('av-tpl-msg'); const nm=$('av-tname').value.trim();
+  if(!nm){m.textContent='Name the template.';return}
+  const d=await edgeCall('av_template_save',{org_id:orgId,name:nm});
+  m.textContent=d&&d.ok?d.note:((d&&d.error)||'Could not save.');
+}
+async function avTplList(orgId){
+  const el=$('av-tpl'); el.textContent='Reading…';
+  const d=await edgeCall('av_template_list',{org_id:orgId});
+  if(!d||!d.ok){el.textContent=(d&&d.error)||'';return}
+  if(!d.templates.length){el.textContent='No templates yet.';return}
+  el.innerHTML='<label style="font-size:11px">Start date<input type="date" id="av-tstart" style="font-size:12px;margin-left:6px"></label>'+d.templates.map((t,i)=>'<div class="row" style="gap:8px;margin-top:4px"><span style="flex:1"><b>'+atEsc(t.name)+'</b> <span style="opacity:.7">'+atEsc(t.from_name||'')+', '+atEsc(String(t.at).slice(0,10))+'</span></span><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 10px" data-i="'+i+'">Start from it</button></div>').join('')+'<div style="opacity:.75;margin-top:4px">From another company, only the shape of the rules carries over, never their wording. Accounts, addresses and inboxes stay as they are.</div>';
+  el.querySelectorAll('button[data-i]').forEach(b=>{b.onclick=async()=>{const t=d.templates[Number(b.dataset.i)];const r=await edgeCall('av_template_apply',{org_id:orgId,from_org:t.from_org,name:t.name,start:$('av-tstart').value||undefined});$('av-tpl-msg').textContent=r&&r.ok?r.note:((r&&r.error)||'Could not start from it.');if(r&&r.ok)auLoad(orgId)}});
+}
 // ── Drop AU: the named-account programme ──────────────────────────────────
 let AU={};
 const auE=atEsc;
@@ -1381,6 +1423,8 @@ async function auLoad(orgId){
   $('au-roles').value=(P.roles||[]).map(r=>r.label+': '+r.terms.join(', ')).join('\n');
   $('au-pause').value=(P.pause||[]).map(p=>p.from+', '+p.to+(p.label?', '+p.label:'')).join('\n');
   $('au-split').checked=!!(P.split&&P.split.on);
+  if($('au-cool'))$('au-cool').value=P.cooldown_days||90;
+  if($('au-sig'))$('au-sig').value=(P.signals||[]).map(x=>x.label+(x.look?': '+x.look:'')).join('\n');
   if(P.profile_draft) auShowDraft(orgId,'profile',P.profile_draft.draft);
   if(P.rules_draft) auShowDraft(orgId,'rules',P.rules_draft.draft);
   $('au-log').innerHTML=(d.log||[]).map(l=>'<div>'+auE(String(l.at).slice(0,16).replace('T',' '))+' · '+auE(l.what)+' <span style="opacity:.6">'+auE(l.by)+'</span></div>').join('')||'Nothing yet.';
@@ -1408,7 +1452,7 @@ async function auSaveProg(orgId){
   const roles=$('au-roles').value.split(/\r?\n/).map(l=>{const m=l.split(':');return m.length>1?{label:m[0].trim(),terms:m.slice(1).join(':').split(',').map(x=>x.trim()).filter(Boolean)}:null}).filter(Boolean);
   const pause=$('au-pause').value.split(/\r?\n/).map(l=>{const p=l.split(',').map(x=>x.trim());return p[0]?{from:p[0],to:p[1]||p[0],label:p.slice(2).join(', ')}:null}).filter(Boolean);
   const m=$('au-prog-msg'); m.textContent='Saving…';
-  const d=await edgeCall('au_programme_set',{org_id:orgId,goal:$('au-goal').value,roles,pause,touch_cap_week:Number($('au-cap').value)||null,split:{on:$('au-split').checked}});
+  const d=await edgeCall('au_programme_set',{org_id:orgId,goal:$('au-goal').value,roles,pause,touch_cap_week:Number($('au-cap').value)||null,split:{on:$('au-split').checked},cooldown_days:Number($('au-cool').value)||90,signals:$('au-sig').value});
   m.textContent=d&&d.ok?'Saved.':((d&&d.error)||'Could not save.');
   if(d&&d.ok)auLoad(orgId);
 }
