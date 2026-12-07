@@ -916,6 +916,31 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div style="margin-top:14px;font-size:12px;font-weight:600">Templates (L7)</div>
         <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap"><input id="av-tname" placeholder="Template name" style="font-size:12px;width:220px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="avTplSave('${org.org_id}')">Save this programme as a template</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="avTplList('${org.org_id}')">Start from a template</button><span id="av-tpl-msg" style="font-size:12px"></span></div>
         <div id="av-tpl" style="font-size:12px;margin-top:6px"></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">SAMpaign tools: go live, split, park and restore (AW)</div>
+        <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap"><select id="aw-camp" style="font-size:12px;min-width:240px;max-width:100%"><option value="">Loading SAMpaigns…</option></select>
+          <button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="awAdmReady('${org.org_id}')">Ready to go live</button>
+          <button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="awAdmWhy('${org.org_id}')">Why, as CSV</button></div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="awAdmSplit('${org.org_id}',2)">Split into 2</button>
+          <button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="awAdmSplit('${org.org_id}',3)">Split into 3</button>
+          <input id="aw-title" placeholder="Park by title: analyst, engineer" style="font-size:12px;width:220px">
+          <button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="awAdmPark('${org.org_id}','title')">Park by title</button>
+          <button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="awAdmPark('${org.org_id}','out_of_targeting')">Park outside targeting</button>
+          <button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="awAdmRestore('${org.org_id}')">Parked people</button></div>
+        <div id="aw-out" style="font-size:12px;margin-top:6px;line-height:1.55"></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">Who SAM writes to: role tiers from the customer's package (AX)</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:4px">
+          <label style="font-size:11px">Champion: words in the title<textarea id="ax-champion" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Technical evaluator<textarea id="ax-evaluator" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Economic buyer<textarea id="ax-economic" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Blocker: never contacted first<textarea id="ax-blocker" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Always a champion (for example eligibility)<textarea id="ax-always" rows="2" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Not buyers (functions)<input id="ax-disq" style="width:100%;font-size:12px" placeholder="Sales, Marketing, Human Resources"></label>
+          <label style="font-size:11px">CEO only under this many staff<input id="ax-staff" type="number" min="1" style="width:100%;font-size:12px" placeholder="150"></label>
+          <label style="font-size:11px">Closed-won titles, one per line<textarea id="ax-wins" rows="3" style="width:100%;font-size:12px"></textarea></label>
+          <label style="font-size:11px">Proof by segment, one per line: segment: story<textarea id="ax-proof" rows="3" style="width:100%;font-size:12px" placeholder="TPA: ThrivePass cut new employer onboarding from 6 weeks to under 1 week"></textarea></label>
+        </div>
+        <div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="axAdmSaveTiers('${org.org_id}')">Save role tiers</button><span id="ax-msg" style="font-size:11px;opacity:.8"></span></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px">
           <div><div style="font-size:12px;font-weight:600">S2. Profile from their package</div><textarea id="au-pkg" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the onboarding sheet or sales package text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','profile')">SAM, draft the profile</button></div><div id="au-pkg-out" style="font-size:12px;margin-top:6px"></div></div>
           <div><div style="font-size:12px;font-weight:600">S5. Rules from their guardrails</div><textarea id="au-guard" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the guardrails file text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','rules')">SAM, propose rules</button></div><div id="au-guard-out" style="font-size:12px;margin-top:6px"></div></div>
@@ -1405,6 +1430,65 @@ async function avTplList(orgId){
   el.innerHTML='<label style="font-size:11px">Start date<input type="date" id="av-tstart" style="font-size:12px;margin-left:6px"></label>'+d.templates.map((t,i)=>'<div class="row" style="gap:8px;margin-top:4px"><span style="flex:1"><b>'+atEsc(t.name)+'</b> <span style="opacity:.7">'+atEsc(t.from_name||'')+', '+atEsc(String(t.at).slice(0,10))+'</span></span><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 10px" data-i="'+i+'">Start from it</button></div>').join('')+'<div style="opacity:.75;margin-top:4px">From another company, only the shape of the rules carries over, never their wording. Accounts, addresses and inboxes stay as they are.</div>';
   el.querySelectorAll('button[data-i]').forEach(b=>{b.onclick=async()=>{const t=d.templates[Number(b.dataset.i)];const r=await edgeCall('av_template_apply',{org_id:orgId,from_org:t.from_org,name:t.name,start:$('av-tstart').value||undefined});$('av-tpl-msg').textContent=r&&r.ok?r.note:((r&&r.error)||'Could not start from it.');if(r&&r.ok)auLoad(orgId)}});
 }
+// ── Drop AX: role tiers from the customer's package ────────────────────────
+async function axAdmTiers(orgId){
+  const d=await edgeCall('ax_tiers_get',{org_id:orgId}); if(!d||!d.ok||!$('ax-champion'))return;
+  $('ax-champion').value=d.champion.join(', ');$('ax-evaluator').value=d.evaluator.join(', ');$('ax-economic').value=d.economic.join(', ');$('ax-blocker').value=d.blocker.join(', ');
+  $('ax-always').value=d.always_champion.join(', ');$('ax-disq').value=d.disqualify_functions.join(', ');$('ax-staff').value=d.staff_ceo_max||150;
+  $('ax-wins').value=(d.win_titles||[]).join('\n');$('ax-proof').value=Object.entries(d.proof_by_segment||{}).map(([k,v])=>k+': '+v).join('\n');
+  $('ax-msg').textContent=d.set_by?'Set by '+d.set_by+' on '+String(d.set_at||'').slice(0,10)+'.':'Using the defaults.';
+}
+async function axAdmSaveTiers(orgId){
+  const list=(id)=>$(id).value.split(/[,\n]+/).map(x=>x.trim()).filter(Boolean);
+  const proof={};$('ax-proof').value.split('\n').forEach(l=>{const i=l.indexOf(':');if(i>0)proof[l.slice(0,i).trim()]=l.slice(i+1).trim()});
+  const d=await edgeCall('ax_tiers_set',{org_id:orgId,champion:list('ax-champion'),evaluator:list('ax-evaluator'),economic:list('ax-economic'),blocker:list('ax-blocker'),always_champion:list('ax-always'),disqualify_functions:list('ax-disq'),staff_ceo_max:Number($('ax-staff').value)||150,win_titles:$('ax-wins').value.split('\n').map(x=>x.trim()).filter(Boolean),proof_by_segment:proof});
+  $('ax-msg').textContent=d&&d.ok?d.note:((d&&d.error)||'Could not save.');
+}
+// ── Drop AW: go live, split, park and restore, for customer success ────────
+const awDot={red:'#C0504D',amber:'#D9A21B',green:'#2E7D4F'};
+async function awAdmCamps(orgId){
+  const sel=$('aw-camp'); if(!sel)return;
+  const d=await edgeCall('aw_campaigns',{org_id:orgId});
+  if(!d||!d.ok){sel.innerHTML='<option value="">'+atEsc((d&&d.error)||'No SAMpaigns')+'</option>';return}
+  sel.innerHTML=d.campaigns.length?d.campaigns.map(c=>'<option value="'+atEsc(c.id)+'">'+atEsc(c.name)+(c.owner?' ('+atEsc(c.owner)+')':'')+(c.paused?', paused':'')+'</option>').join(''):'<option value="">No SAMpaigns yet</option>';
+}
+function awCid(){const v=$('aw-camp')&&$('aw-camp').value;if(!v)$('aw-out').textContent='Pick a SAMpaign first.';return v}
+async function awAdmReady(orgId,note){
+  const cid=awCid(); if(!cid)return; const o=$('aw-out'); o.textContent='Checking…';
+  const d=await edgeCall('aw_ready',{org_id:orgId,campaign_id:cid});
+  if(!d||!d.ok){o.textContent=(d&&d.error)||'Could not check it.';return}
+  o.innerHTML=(note?'<div style="margin-bottom:6px"><b>'+atEsc(note)+'</b></div>':'')+'<div><b>'+atEsc(d.name)+'</b>: '+(d.ready?(d.red?'nothing blocks going live.':'every check is green.'):'fix the red checks to go live.')+'</div>'+
+    d.checks.map(c=>'<div style="display:flex;gap:8px;align-items:flex-start;margin-top:5px"><span style="width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:'+awDot[c.status]+'"></span><div style="flex:1"><b>'+atEsc(c.title)+'</b> '+atEsc(c.text)+'</div>'+(c.fix&&!['find','targeting','rewrite','park_out'].includes(c.fix)?'<button class="btn btn-sm" style="width:auto;padding:3px 10px" data-awfix="'+atEsc(c.fix)+'">'+atEsc(c.fix_label)+'</button>':'')+'</div>').join('')+
+    (d.paused?'<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">'+(d.ready?'':'<input id="aw-reason" placeholder="Reason to resume anyway (kept in the setup log)" style="font-size:12px;flex:1;min-width:220px">')+'<button class="btn btn-sm" style="width:auto;padding:4px 12px" id="aw-resume">'+(d.ready?'Resume':'Resume anyway')+'</button></div>':'');
+  o.querySelectorAll('[data-awfix]').forEach(b=>{b.onclick=async()=>{b.disabled=true;const r=await edgeCall('aw_fix',{org_id:orgId,campaign_id:cid,fix:b.getAttribute('data-awfix')});awAdmReady(orgId,r&&r.ok?r.note:((r&&r.error)||'Could not fix it.'))}});
+  const rs=$('aw-resume'); if(rs)rs.onclick=async()=>{const r=await edgeCall('aw_resume',{org_id:orgId,campaign_id:cid,reason:($('aw-reason')||{}).value||''});o.insertAdjacentHTML('afterbegin','<div><b>'+atEsc(r&&r.ok?r.note:((r&&r.error)||'Could not resume.'))+'</b></div>');if(r&&r.ok)awAdmCamps(orgId)};
+}
+async function awAdmWhy(orgId){
+  const cid=awCid(); if(!cid)return;
+  const d=await edgeCall('aw_why',{org_id:orgId,campaign_id:cid,csv:true});
+  if(!d||!d.ok){$('aw-out').textContent=(d&&d.error)||'Could not build it.';return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d.csv],{type:'text/csv'}));a.download=d.filename;document.body.appendChild(a);a.click();a.remove();
+  $('aw-out').textContent='Downloaded '+d.filename+'.';
+}
+async function awAdmTwo(orgId,action,body,msg){
+  const o=$('aw-out'); o.textContent='Checking…';
+  const p=await edgeCall(action,Object.assign({org_id:orgId},body));
+  if(!p||!p.ok){o.textContent=(p&&p.error)||'Not now.';return}
+  const list=p.groups?p.groups.map(g=>atEsc(g.name)+': '+g.accounts+' accounts, '+g.people+' people ('+g.sample.map(atEsc).join(', ')+')').join('<br>')+'<br>'+p.stays+' accounts stay.':(p.people||[]).slice(0,40).map(x=>atEsc(x.name)+', '+atEsc(x.title||'')).join('<br>');
+  o.innerHTML='<div>'+atEsc(p.note||'')+'</div><div style="margin:6px 0;opacity:.85">'+list+'</div><button class="btn btn-sm" style="width:auto;padding:4px 12px" id="aw-go">'+msg+'</button> <button class="btn btn-sm btn-outline" style="width:auto;padding:4px 12px" id="aw-no">Cancel</button>';
+  $('aw-no').onclick=()=>{o.textContent=''};
+  $('aw-go').onclick=async()=>{o.textContent='Working…';const d=await edgeCall(action,Object.assign({org_id:orgId,confirm:true},body));o.textContent=d&&d.ok?(d.note||'Done.'):((d&&d.error)||'Did not work.');if(d&&d.ok)awAdmCamps(orgId)};
+}
+function awAdmSplit(orgId,n){const cid=awCid();if(!cid)return;awAdmTwo(orgId,'aw_split',{campaign_id:cid,groups:n},'Split it')}
+function awAdmPark(orgId,rule){const cid=awCid();if(!cid)return;const t=($('aw-title')||{}).value||'';if(rule==='title'&&!t.trim()){$('aw-out').textContent='Type the titles to park, separated by commas.';return}awAdmTwo(orgId,'aw_park',{campaign_id:cid,rule,title_rule:t},'Park them')}
+async function awAdmRestore(orgId){
+  const cid=awCid(); if(!cid)return; const o=$('aw-out');
+  const d=await edgeCall('aw_restore',{org_id:orgId,campaign_id:cid,list:true});
+  if(!d||!d.ok){o.textContent=(d&&d.error)||'Could not load them.';return}
+  if(!d.count){o.textContent='Nobody is parked from this SAMpaign.';return}
+  o.innerHTML='<div>'+d.count+' parked:</div><div style="margin:6px 0;opacity:.85">'+d.people.slice(0,60).map(x=>atEsc(x.name)+', '+atEsc(x.title||'')).join('<br>')+'</div><button class="btn btn-sm" style="width:auto;padding:4px 12px" id="aw-rall">Restore all '+d.count+'</button>';
+  $('aw-rall').onclick=async()=>{const r=await edgeCall('aw_restore',{org_id:orgId,campaign_id:cid});o.textContent=r&&r.ok?r.note:((r&&r.error)||'Could not restore them.')};
+}
 // ── Drop AU: the named-account programme ──────────────────────────────────
 let AU={};
 const auE=atEsc;
@@ -1424,6 +1508,8 @@ async function auLoad(orgId){
   $('au-pause').value=(P.pause||[]).map(p=>p.from+', '+p.to+(p.label?', '+p.label:'')).join('\n');
   $('au-split').checked=!!(P.split&&P.split.on);
   if($('au-cool'))$('au-cool').value=P.cooldown_days||90;
+  try{awAdmCamps(orgId)}catch(e){}
+  try{axAdmTiers(orgId)}catch(e){}
   if($('au-sig'))$('au-sig').value=(P.signals||[]).map(x=>x.label+(x.look?': '+x.look:'')).join('\n');
   if(P.profile_draft) auShowDraft(orgId,'profile',P.profile_draft.draft);
   if(P.rules_draft) auShowDraft(orgId,'rules',P.rules_draft.draft);
