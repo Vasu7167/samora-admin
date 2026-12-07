@@ -941,6 +941,8 @@ function renderOrgPage(org, users, products=[], kv={}){
           <label style="font-size:11px">Proof by segment, one per line: segment: story<textarea id="ax-proof" rows="3" style="width:100%;font-size:12px" placeholder="TPA: ThrivePass cut new employer onboarding from 6 weeks to under 1 week"></textarea></label>
         </div>
         <div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="axAdmSaveTiers('${org.org_id}')">Save role tiers</button><span id="ax-msg" style="font-size:11px;opacity:.8"></span></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">One allowance: finding people and revealing emails (AY)</div>
+        <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap;align-items:center"><input id="ay-monthly" type="number" min="1" style="font-size:12px;width:120px" placeholder="200"><span style="font-size:11px;opacity:.8">a month</span><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="ayAdmAllowance('${org.org_id}')">Save allowance</button><span id="ay-msg" style="font-size:11px;opacity:.8"></span></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px">
           <div><div style="font-size:12px;font-weight:600">S2. Profile from their package</div><textarea id="au-pkg" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the onboarding sheet or sales package text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','profile')">SAM, draft the profile</button></div><div id="au-pkg-out" style="font-size:12px;margin-top:6px"></div></div>
           <div><div style="font-size:12px;font-weight:600">S5. Rules from their guardrails</div><textarea id="au-guard" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the guardrails file text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','rules')">SAM, propose rules</button></div><div id="au-guard-out" style="font-size:12px;margin-top:6px"></div></div>
@@ -1430,6 +1432,9 @@ async function avTplList(orgId){
   el.innerHTML='<label style="font-size:11px">Start date<input type="date" id="av-tstart" style="font-size:12px;margin-left:6px"></label>'+d.templates.map((t,i)=>'<div class="row" style="gap:8px;margin-top:4px"><span style="flex:1"><b>'+atEsc(t.name)+'</b> <span style="opacity:.7">'+atEsc(t.from_name||'')+', '+atEsc(String(t.at).slice(0,10))+'</span></span><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 10px" data-i="'+i+'">Start from it</button></div>').join('')+'<div style="opacity:.75;margin-top:4px">From another company, only the shape of the rules carries over, never their wording. Accounts, addresses and inboxes stay as they are.</div>';
   el.querySelectorAll('button[data-i]').forEach(b=>{b.onclick=async()=>{const t=d.templates[Number(b.dataset.i)];const r=await edgeCall('av_template_apply',{org_id:orgId,from_org:t.from_org,name:t.name,start:$('av-tstart').value||undefined});$('av-tpl-msg').textContent=r&&r.ok?r.note:((r&&r.error)||'Could not start from it.');if(r&&r.ok)auLoad(orgId)}});
 }
+// ── Drop AY: one allowance for finding people and revealing emails ─────────
+async function ayAdmLoad(orgId){const d=await edgeCall('ay_allowance',{org_id:orgId});if(!d||!d.ok||!$('ay-monthly'))return;$('ay-monthly').value=d.cap;$('ay-msg').textContent=d.used+' used this month.'}
+async function ayAdmAllowance(orgId){const d=await edgeCall('ay_allowance',{org_id:orgId,monthly:Number($('ay-monthly').value)||200});$('ay-msg').textContent=d&&d.ok?'Saved: '+d.cap+' a month, '+d.used+' used.':((d&&d.error)||'Could not save.')}
 // ── Drop AX: role tiers from the customer's package ────────────────────────
 async function axAdmTiers(orgId){
   const d=await edgeCall('ax_tiers_get',{org_id:orgId}); if(!d||!d.ok||!$('ax-champion'))return;
@@ -1510,6 +1515,7 @@ async function auLoad(orgId){
   if($('au-cool'))$('au-cool').value=P.cooldown_days||90;
   try{awAdmCamps(orgId)}catch(e){}
   try{axAdmTiers(orgId)}catch(e){}
+  try{ayAdmLoad(orgId)}catch(e){}
   if($('au-sig'))$('au-sig').value=(P.signals||[]).map(x=>x.label+(x.look?': '+x.look:'')).join('\n');
   if(P.profile_draft) auShowDraft(orgId,'profile',P.profile_draft.draft);
   if(P.rules_draft) auShowDraft(orgId,'rules',P.rules_draft.draft);
