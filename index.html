@@ -939,6 +939,7 @@ function renderOrgPage(org, users, products=[], kv={}){
           <label style="font-size:11px">CEO only under this many staff<input id="ax-staff" type="number" min="1" style="width:100%;font-size:12px" placeholder="150"></label>
           <label style="font-size:11px">Closed-won titles, one per line<textarea id="ax-wins" rows="3" style="width:100%;font-size:12px"></textarea></label>
           <label style="font-size:11px">Proof by segment, one per line: segment: story<textarea id="ax-proof" rows="3" style="width:100%;font-size:12px" placeholder="TPA: ThrivePass cut new employer onboarding from 6 weeks to under 1 week"></textarea></label>
+          <label style="font-size:11px">This programme's segment (BA): used when an account has none<input id="ax-segment" style="width:100%;font-size:12px" placeholder="TPA"></label>
         </div>
         <div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="axAdmSaveTiers('${org.org_id}')">Save role tiers</button><span id="ax-msg" style="font-size:11px;opacity:.8"></span></div>
         <div style="margin-top:16px;font-size:12px;font-weight:600">One allowance: finding people and revealing emails (AY)</div>
@@ -953,6 +954,9 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div style="font-size:11px;margin-top:6px">Topics a person's post must be about</div><textarea id="az-topics" rows="2" style="font-size:12px;width:100%" placeholder="integrations, EDI, eligibility, enrollment, payroll data feeds, onboarding employer groups"></textarea>
         <div style="font-size:11px;margin-top:6px">Add a signal type (optional): name | what to look for | places</div><input id="az-extra" style="font-size:12px;width:100%" placeholder="Compliance | a new state licence or filing | state insurance department sites">
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="azAdmSave('${org.org_id}')">Save signals</button><span id="az-msg" style="font-size:11px;opacity:.8"></span></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">Person signals (BA): rebuild from the text kept</div>
+        <div style="font-size:11px;opacity:.75;margin-top:2px">SAM keeps what it read on each profile for 90 days. Rebuild every person's facts and signals in the SAMpaign picked above from that text, with no new LinkedIn visit. Read again queues one new visit for everyone read with an older plugin or only in part.</div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="baAdmRebuild('${org.org_id}')">Rebuild all</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="baAdmReread('${org.org_id}')">Read again</button><span id="ba-out" style="font-size:12px;line-height:1.5"></span></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px">
           <div><div style="font-size:12px;font-weight:600">S2. Profile from their package</div><textarea id="au-pkg" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the onboarding sheet or sales package text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','profile')">SAM, draft the profile</button></div><div id="au-pkg-out" style="font-size:12px;margin-top:6px"></div></div>
           <div><div style="font-size:12px;font-weight:600">S5. Rules from their guardrails</div><textarea id="au-guard" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the guardrails file text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','rules')">SAM, propose rules</button></div><div id="au-guard-out" style="font-size:12px;margin-top:6px"></div></div>
@@ -1454,14 +1458,46 @@ async function axAdmTiers(orgId){
   const d=await edgeCall('ax_tiers_get',{org_id:orgId}); if(!d||!d.ok||!$('ax-champion'))return;
   $('ax-champion').value=d.champion.join(', ');$('ax-evaluator').value=d.evaluator.join(', ');$('ax-economic').value=d.economic.join(', ');$('ax-blocker').value=d.blocker.join(', ');
   $('ax-always').value=d.always_champion.join(', ');$('ax-disq').value=d.disqualify_functions.join(', ');$('ax-staff').value=d.staff_ceo_max||150;
-  $('ax-wins').value=(d.win_titles||[]).join('\n');$('ax-proof').value=Object.entries(d.proof_by_segment||{}).map(([k,v])=>k+': '+v).join('\n');
+  $('ax-wins').value=(d.win_titles||[]).join('\n');if($('ax-segment'))$('ax-segment').value=d.segment||'';$('ax-proof').value=Object.entries(d.proof_by_segment||{}).map(([k,v])=>k+': '+v).join('\n');
   $('ax-msg').textContent=d.set_by?'Set by '+d.set_by+' on '+String(d.set_at||'').slice(0,10)+'.':'Using the defaults.';
 }
 async function axAdmSaveTiers(orgId){
   const list=(id)=>$(id).value.split(/[,\n]+/).map(x=>x.trim()).filter(Boolean);
   const proof={};$('ax-proof').value.split('\n').forEach(l=>{const i=l.indexOf(':');if(i>0)proof[l.slice(0,i).trim()]=l.slice(i+1).trim()});
-  const d=await edgeCall('ax_tiers_set',{org_id:orgId,champion:list('ax-champion'),evaluator:list('ax-evaluator'),economic:list('ax-economic'),blocker:list('ax-blocker'),always_champion:list('ax-always'),disqualify_functions:list('ax-disq'),staff_ceo_max:Number($('ax-staff').value)||150,win_titles:$('ax-wins').value.split('\n').map(x=>x.trim()).filter(Boolean),proof_by_segment:proof});
+  const d=await edgeCall('ax_tiers_set',{org_id:orgId,champion:list('ax-champion'),evaluator:list('ax-evaluator'),economic:list('ax-economic'),blocker:list('ax-blocker'),always_champion:list('ax-always'),disqualify_functions:list('ax-disq'),staff_ceo_max:Number($('ax-staff').value)||150,win_titles:$('ax-wins').value.split('\n').map(x=>x.trim()).filter(Boolean),proof_by_segment:proof,segment:($('ax-segment')||{}).value||''});
   $('ax-msg').textContent=d&&d.ok?d.note:((d&&d.error)||'Could not save.');
+}
+// ── Drop BA: rebuild every person from the text kept, in batches ──────────
+async function baAdmRebuild(orgId){
+  const o=$('ba-out'),cid=$('aw-camp')&&$('aw-camp').value; if(!o)return;
+  if(!cid){o.textContent='Pick a SAMpaign above first.';return}
+  o.textContent='Checking…';
+  const p=await edgeCall('ba_rebuild',{org_id:orgId,campaign_id:cid});
+  if(!p||!p.ok){o.textContent=(p&&p.error)||'Could not check.';return}
+  if(!p.people){o.textContent=p.note;return}
+  o.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:5px 10px;margin-left:6px" id="ba-go">Yes, rebuild '+p.people+'</button>';
+  $('ba-go').onclick=async()=>{
+    let done=0,released=0,next=null,left=p.people;
+    while(left>0){
+      o.textContent='Rebuilding: '+done+' of '+p.people+' done…';
+      const d=await edgeCall('ba_rebuild',Object.assign({org_id:orgId,campaign_id:cid,confirm:true},next?{contact_ids:next}:{}));
+      if(!d||!d.ok){o.textContent=(d&&d.error)||'Stopped: could not rebuild.';return}
+      done+=d.rebuilt;released+=d.released||0;left=d.remaining;next=d.next;
+      if(!d.rebuilt)break;
+    }
+    o.textContent='Rebuilt '+done+' of '+p.people+'.'+(left?' '+left+' could not be rebuilt just now: try again.':'')+(released?' '+(released===1?'1 person held as not a fit is':released+' people held as not a fit are')+' back in.':'');
+  };
+}
+// Drop BA: queue one new read for everyone read with an older plugin or only in part.
+async function baAdmReread(orgId){
+  const o=$('ba-out'),cid=$('aw-camp')&&$('aw-camp').value; if(!o)return;
+  if(!cid){o.textContent='Pick a SAMpaign above first.';return}
+  o.textContent='Checking…';
+  const p=await edgeCall('ba_reread',{org_id:orgId,campaign_id:cid});
+  if(!p||!p.ok){o.textContent=(p&&p.error)||'Could not check.';return}
+  if(!p.people){o.textContent=p.note+(p.already?' '+p.already+' already queued.':'');return}
+  o.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:5px 10px;margin-left:6px" id="ba-rr">Yes, queue '+p.people+'</button>';
+  $('ba-rr').onclick=async()=>{o.textContent='Queuing…';const d=await edgeCall('ba_reread',{org_id:orgId,campaign_id:cid,confirm:true});o.textContent=d&&d.ok?d.note:((d&&d.error)||'Could not queue them.')};
 }
 // ── Drop AW: go live, split, park and restore, for customer success ────────
 const awDot={red:'#C0504D',amber:'#D9A21B',green:'#2E7D4F'};
