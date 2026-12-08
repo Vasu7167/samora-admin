@@ -957,6 +957,17 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div style="margin-top:16px;font-size:12px;font-weight:600">Person signals (BA): rebuild from the text kept</div>
         <div style="font-size:11px;opacity:.75;margin-top:2px">SAM keeps what it read on each profile for 90 days. Rebuild every person's facts and signals in the SAMpaign picked above from that text, with no new LinkedIn visit. Read again queues one new visit for everyone read with an older plugin or only in part.</div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="baAdmRebuild('${org.org_id}')">Rebuild all</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="baAdmReread('${org.org_id}')">Read again</button><span id="ba-out" style="font-size:12px;line-height:1.5"></span></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">One review (BB)</div>
+        <div style="font-size:11px;opacity:.75;margin-top:2px">One card per account in Review: the rep approves it, fixes one thing, or turns it down with a reason. Signals must touch the match list, never a near miss; strong only inside 30 days. A customer on the never-say list is never named.</div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="bb-on"> One review on for this company</label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:4px"><input type="checkbox" id="bb-comp"> May name a competitor in a first email</label>
+        <div style="font-size:11px;margin-top:8px">Customers, for "came from a customer"</div><textarea id="bb-cust" rows="2" style="font-size:12px;width:100%" placeholder="ThrivePass, Point C"></textarea>
+        <div style="font-size:11px;margin-top:6px">A signal counts only if it touches</div><textarea id="bb-match" rows="2" style="font-size:12px;width:100%" placeholder="eligibility, enrollment, 834, payroll, HRIS, employer group onboarding, file feeds"></textarea>
+        <div style="font-size:11px;margin-top:6px">Near misses, never shown</div><textarea id="bb-reject" rows="2" style="font-size:12px;width:100%" placeholder="claims EDI, 835, 837, clinical integration, pharmacy, provider networks"></textarea>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="bbAdmSave('${org.org_id}')">Save one review</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bbAdmSave('${org.org_id}',true)">Start the pilot's 2 weeks again</button><span id="bb-msg" style="font-size:11px;opacity:.8"></span></div>
+        <div style="font-size:11px;opacity:.75;margin-top:8px">For the SAMpaign picked above: get everyone's work history from the data provider (credits, no LinkedIn visit), then check up to 10 ready cards. Review opens for the rep when 9 of 10 pass.</div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bbAdmHistory('${org.org_id}')">Work history</button><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="bbAdmCheck('${org.org_id}')">Check the cards</button><span id="bb-out" style="font-size:12px;line-height:1.5"></span></div>
+        <div id="bb-check" style="margin-top:8px"></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px">
           <div><div style="font-size:12px;font-weight:600">S2. Profile from their package</div><textarea id="au-pkg" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the onboarding sheet or sales package text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','profile')">SAM, draft the profile</button></div><div id="au-pkg-out" style="font-size:12px;margin-top:6px"></div></div>
           <div><div style="font-size:12px;font-weight:600">S5. Rules from their guardrails</div><textarea id="au-guard" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the guardrails file text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','rules')">SAM, propose rules</button></div><div id="au-guard-out" style="font-size:12px;margin-top:6px"></div></div>
@@ -1499,6 +1510,41 @@ async function baAdmReread(orgId){
   o.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:5px 10px;margin-left:6px" id="ba-rr">Yes, queue '+p.people+'</button>';
   $('ba-rr').onclick=async()=>{o.textContent='Queuing…';const d=await edgeCall('ba_reread',{org_id:orgId,campaign_id:cid,confirm:true});o.textContent=d&&d.ok?d.note:((d&&d.error)||'Could not queue them.')};
 }
+// ── Drop BB: one review, the lists, the check, and work history ───────────
+async function bbAdmLoad(orgId){const d=await edgeCall('bb_cfg_get',{org_id:orgId});if(!d||!d.ok||!$('bb-on'))return;$('bb-on').checked=!!d.on;$('bb-comp').checked=!!d.name_competitors;$('bb-cust').value=(d.customers||[]).join(', ');$('bb-match').value=(d.match||[]).join(', ');$('bb-reject').value=(d.reject||[]).join(', ');$('bb-msg').textContent=(d.on?'On':'Off')+(d.set_by?', set by '+d.set_by+' on '+String(d.set_at||'').slice(0,10):'')+(d.pilot_start?'. Pilot started '+String(d.pilot_start).slice(0,10):'')+(d.az_on?'':'. Signals first (AZ) is off: switch it on too.')}
+async function bbAdmSave(orgId,restart){const d=await edgeCall('bb_cfg_set',Object.assign({org_id:orgId,on:$('bb-on').checked,name_competitors:$('bb-comp').checked,customers:$('bb-cust').value,match:$('bb-match').value,reject:$('bb-reject').value},restart?{pilot_restart:true}:{}));$('bb-msg').textContent=d&&d.ok?'Saved. One review is '+(d.on?'on':'off')+': '+d.customers.length+' customers, '+d.match.length+' match and '+d.reject.length+' near-miss terms.'+(restart?' The pilot\'s 2 weeks start again with the next approval.':''):((d&&d.error)||'Could not save.')}
+async function bbAdmCheck(orgId){
+  const o=$('bb-out'),box=$('bb-check'),cid=$('aw-camp')&&$('aw-camp').value; if(!o)return;
+  if(!cid){o.textContent='Pick a SAMpaign above first.';return}
+  o.textContent='Checking the cards…';box.innerHTML='';
+  const d=await edgeCall('bb_check',{org_id:orgId,campaign_id:cid});
+  if(!d||!d.ok){o.textContent=(d&&d.error)||'Could not check.';return}
+  o.innerHTML='<b style="color:'+(d.ready?'#2E7D4F':'#C0504D')+'">'+(d.ready?'Ready for the rep':'Not ready yet')+'</b>. '+atEsc(d.note||'');
+  if(!d.cards.length)return;
+  const L=d.cards[0].checks.map(c=>c.label);
+  box.innerHTML='<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:11.5px;min-width:640px"><tr><th style="text-align:left;padding:4px 6px">Account</th>'+L.map(l=>'<th style="text-align:left;padding:4px 6px;font-weight:600">'+atEsc(l)+'</th>').join('')+'</tr>'+
+    d.cards.map(c=>'<tr style="border-top:1px solid rgba(127,127,127,.25)"><td style="padding:5px 6px"><b>'+atEsc(c.account)+'</b><br><span style="color:'+(c.pass?'#2E7D4F':'#C0504D')+'">'+(c.pass?'Pass':'Fail')+'</span></td>'+c.checks.map(x=>'<td style="padding:5px 6px;vertical-align:top" title="'+atEsc(x.why||'')+'"><span style="font-weight:700;color:'+(x.ok?'#2E7D4F':'#C0504D')+'">'+(x.ok?'Pass':'Fail')+'</span>'+(x.why?'<br><span style="opacity:.75">'+atEsc(x.why)+'</span>':'')+'</td>').join('')+'</tr>').join('')+'</table></div>';
+}
+async function bbAdmHistory(orgId){
+  const o=$('bb-out'),cid=$('aw-camp')&&$('aw-camp').value; if(!o)return;
+  if(!cid){o.textContent='Pick a SAMpaign above first.';return}
+  o.textContent='Checking…';$('bb-check').innerHTML='';
+  const p=await edgeCall('bb_history',{org_id:orgId,campaign_id:cid});
+  if(!p||!p.ok){o.textContent=(p&&p.error)||'Could not check.';return}
+  if(!p.people||!p.provider){o.textContent=p.note;return}
+  o.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:5px 10px;margin-left:6px" id="bb-hgo">Yes, use up to '+p.people+' credits</button>';
+  $('bb-hgo').onclick=async()=>{
+    let got=0,none=0,next=null,left=p.people;
+    while(left>0){
+      o.textContent='Work history: '+(got+none)+' of '+p.people+' asked…';
+      const d=await edgeCall('bb_history',Object.assign({org_id:orgId,campaign_id:cid,confirm:true},next?{contact_ids:next}:{}));
+      if(!d||!d.ok){o.textContent=(d&&d.error)||'Stopped: could not get the work history.';return}
+      got+=d.got;none+=d.none;left=d.remaining;next=d.next;
+      if(!d.got&&!d.none)break;
+    }
+    o.textContent='Work history for '+got+' of '+p.people+'.'+(none?' The provider had none for '+none+'.':'')+(left?' '+left+' still to go: press Work history again.':'');
+  };
+}
 // ── Drop AW: go live, split, park and restore, for customer success ────────
 const awDot={red:'#C0504D',amber:'#D9A21B',green:'#2E7D4F'};
 async function awAdmCamps(orgId){
@@ -1567,6 +1613,7 @@ async function auLoad(orgId){
   try{axAdmTiers(orgId)}catch(e){}
   try{ayAdmLoad(orgId)}catch(e){}
   try{azAdmLoad(orgId)}catch(e){}
+  try{bbAdmLoad(orgId)}catch(e){}
   if($('au-sig'))$('au-sig').value=(P.signals||[]).map(x=>x.label+(x.look?': '+x.look:'')).join('\n');
   if(P.profile_draft) auShowDraft(orgId,'profile',P.profile_draft.draft);
   if(P.rules_draft) auShowDraft(orgId,'rules',P.rules_draft.draft);
