@@ -975,6 +975,16 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bbAdmPreview('${org.org_id}','preview')">Preview this SAMpaign</button><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="bbAdmPreview('${org.org_id}','open')">Open to the rep</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bbAdmPreview('${org.org_id}','off')">Preview off</button><span id="bb-pv-msg" style="font-size:12px;line-height:1.5"></span></div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bbAdmResearch('${org.org_id}')">Research every account again</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bbAdmCards('${org.org_id}',true)">Build and show the cards</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bbAdmJobs('${org.org_id}')">Writing jobs</button><span id="bb-pv-out" style="font-size:12px;line-height:1.5"></span></div>
         <div id="bb-cards" style="margin-top:8px"></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">The rep's screen (BD): tags for people, and how to say what the company does</div>
+        <div style="font-size:11px;opacity:.75;margin-top:2px">Tags show next to each person the rep can tick. The wording per audience is what SAM leads with; a phrase under "never alone" may follow the company's name but never explains it by itself.</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 10px;margin-top:6px">
+          <label style="font-size:11px">Tag for the person who runs it<input id="bd-t-champion" style="width:100%;font-size:12px" placeholder="Runs implementation"></label>
+          <label style="font-size:11px">Tag for data and IT<input id="bd-t-evaluator" style="width:100%;font-size:12px" placeholder="Owns the data and IT"></label>
+          <label style="font-size:11px">Tag for who signs<input id="bd-t-buyer" style="width:100%;font-size:12px" placeholder="Signs off"></label>
+        </div>
+        <div id="bd-desc" style="display:grid;gap:8px;margin-top:8px"></div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bdAdmAddSeg()">Add an audience</button><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="bdAdmSave('${org.org_id}')">Save tags and wording</button><span id="bd-msg" style="font-size:12px;line-height:1.4"></span></div>
+        <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bdAdmOpen('${org.org_id}')">Open the rep's screen (Samora view)</button><span style="font-size:11px;opacity:.75">For the SAMpaign picked above. Opens the rep's own Accounts screen with Samora's check on; one switch shows exactly what the rep sees.</span></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:14px">
           <div><div style="font-size:12px;font-weight:600">S2. Profile from their package</div><textarea id="au-pkg" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the onboarding sheet or sales package text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','profile')">SAM, draft the profile</button></div><div id="au-pkg-out" style="font-size:12px;margin-top:6px"></div></div>
           <div><div style="font-size:12px;font-weight:600">S5. Rules from their guardrails</div><textarea id="au-guard" rows="4" style="width:100%;font-size:12px;margin-top:4px" placeholder="Paste the guardrails file text"></textarea><div class="row" style="gap:8px;margin-top:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="auDraft('${org.org_id}','rules')">SAM, propose rules</button></div><div id="au-guard-out" style="font-size:12px;margin-top:6px"></div></div>
@@ -1046,7 +1056,7 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div id="ao-prog" style="font-size:12px;margin-top:6px"></div>
         <div style="margin-top:14px;font-weight:600;font-size:13px">Never say</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:6px">
-          <label style="font-size:11px">Company name in messages<input id="ao-label" style="width:100%;font-size:12px"></label>
+          <label style="font-size:11px">Company name SAM writes in emails (as in "Northwind helps...", never "our platform")<input id="ao-label" style="width:100%;font-size:12px"></label>
           <label style="font-size:11px"><input type="checkbox" id="ao-noprice"> No pricing in writing</label>
           <label style="font-size:11px">Never say (one per line; re: for a pattern)<textarea id="ao-phrases" rows="4" style="width:100%;font-size:12px"></textarea></label>
           <label style="font-size:11px">Never name (former customers, others)<textarea id="ao-names" rows="4" style="width:100%;font-size:12px"></textarea></label>
@@ -1557,6 +1567,19 @@ async function bbAdmHistory(orgId){
     o.textContent='Work history for '+got+' of '+p.people+'.'+(none?' The provider had none for '+none+'.':'')+(left?' '+left+' still to go: press Work history again.':'');
   };
 }
+// ── Drop BD: tags for people, wording per audience, and the rep's own screen ──
+function bdSegRow(d){d=d||{segment:'',lead:[],alone:[]};const el=document.createElement('div');el.className='bd-seg';el.style.cssText='display:grid;grid-template-columns:minmax(120px,160px) 1fr 1fr 28px;gap:6px;align-items:start';
+  el.innerHTML='<input data-k="segment" style="font-size:12px" placeholder="Audience, e.g. TPA" value="'+atEsc(d.segment||'')+'"><textarea data-k="lead" rows="2" style="font-size:12px" placeholder="Lead with (one per line)">'+atEsc((d.lead||[]).join('\n'))+'</textarea><textarea data-k="alone" rows="2" style="font-size:12px" placeholder="Never alone (one per line)">'+atEsc((d.alone||[]).join('\n'))+'</textarea><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 8px" title="Remove" onclick="this.parentNode.remove()">x</button>';
+  return el}
+function bdAdmAddSeg(d){const box=$('bd-desc');if(box)box.appendChild(bdSegRow(d))}
+async function bdAdmLoad(orgId){const d=await edgeCall('bd_cfg_get',{org_id:orgId});if(!d||!d.ok||!$('bd-desc'))return;['champion','evaluator','buyer'].forEach(k=>{const i=$('bd-t-'+k);if(i)i.value=(d.tags||{})[k]||''});$('bd-desc').innerHTML='';(d.describe||[]).forEach(x=>bdAdmAddSeg(x));if(!(d.describe||[]).length)bdAdmAddSeg();$('bd-msg').textContent=d.set_by?'Saved by '+d.set_by+' on '+String(d.set_at||'').slice(0,10)+'.':'Using the default tags.'}
+async function bdAdmSave(orgId){const tags={};['champion','evaluator','buyer'].forEach(k=>{const v=($('bd-t-'+k)||{}).value;if(v&&v.trim())tags[k]=v.trim()});
+  const L=v=>String(v||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const describe=[...document.querySelectorAll('#bd-desc .bd-seg')].map(r=>({segment:r.querySelector('[data-k=segment]').value.trim(),lead:L(r.querySelector('[data-k=lead]').value),alone:L(r.querySelector('[data-k=alone]').value)})).filter(x=>x.segment);
+  const bad=describe.find(x=>x.alone.length&&!x.lead.length);if(bad){$('bd-msg').innerHTML='<span style="color:#C0504D">'+atEsc(bad.segment)+': say what to lead with before what never stands alone.</span>';return}
+  const d=await edgeCall('bd_cfg_set',{org_id:orgId,tags,describe});
+  $('bd-msg').innerHTML=d&&d.ok?'Saved. '+describe.length+' audience'+(describe.length===1?'':'s')+'; SAM uses them in the next emails it writes.':'<span style="color:#C0504D">'+atEsc((d&&d.error)||'Could not save.')+'</span>'}
+function bdAdmOpen(orgId){const cid=bbCid();if(!cid){$('bd-msg').textContent='Pick a SAMpaign above first.';return}window.open('https://os.samoraglobal.com/?org='+encodeURIComponent(orgId)+'&sampaign='+encodeURIComponent(cid),'_blank','noopener')}
 // ── Drop BC: preview a SAMpaign, research it again, read every card, mark each source ──
 function bbCid(){return $('aw-camp')&&$('aw-camp').value}
 async function bbAdmPreview(orgId,mode){
@@ -1687,6 +1710,7 @@ async function auLoad(orgId){
   try{ayAdmLoad(orgId)}catch(e){}
   try{azAdmLoad(orgId)}catch(e){}
   try{bbAdmLoad(orgId)}catch(e){}
+  try{bdAdmLoad(orgId)}catch(e){}
   if($('au-sig'))$('au-sig').value=(P.signals||[]).map(x=>x.label+(x.look?': '+x.look:'')).join('\n');
   if(P.profile_draft) auShowDraft(orgId,'profile',P.profile_draft.draft);
   if(P.rules_draft) auShowDraft(orgId,'rules',P.rules_draft.draft);
