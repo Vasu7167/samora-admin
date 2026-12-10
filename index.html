@@ -1060,6 +1060,8 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div id="be-alert" style="margin-top:8px"></div>
         <div style="margin-top:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);font-size:12.5px;line-height:1.55">
           <div><b>Key and model.</b> <span id="be-ai">Loading…</span></div>
+          <div id="be-jobs" style="margin-top:6px"></div>
+          <div id="be-usage" style="margin-top:6px"></div>
           <div id="be-health" style="margin-top:3px"></div>
           <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" id="be-test" onclick="beAdmTest('${org.org_id}')">Test research</button><span id="be-test-msg" style="font-size:12px"></span></div>
           <details style="margin-top:6px"><summary style="font-size:11.5px;cursor:pointer;opacity:.8">Use this company's own key or model (Samora only, on purpose)</summary>
@@ -1081,6 +1083,12 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div style="margin-top:14px;font-size:12px;font-weight:600">4. The gate, from the data</div>
         <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm" style="width:auto;padding:6px 12px" data-bl="Gate report" onclick="beAdmGate('${org.org_id}')">Gate report</button><span id="be-gate-msg" style="font-size:12px;line-height:1.5"></span></div>
         <div id="be-gate" style="margin-top:6px"></div>
+        <div style="margin-top:14px;font-size:12px;font-weight:600">5. Which model writes the emails</div>
+        <div style="font-size:11px;opacity:.75;margin-top:2px">SAM writes the same first emails twice, once with each model, so you can read them side by side and keep one. Only in preview; nothing is sent.</div>
+        <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" data-bl="Compare writing models" onclick="beAdmCompare('${org.org_id}')">Compare writing models</button><span id="be-cmp-msg" style="font-size:12px;line-height:1.5"></span></div>
+        <div id="be-cmp" style="margin-top:6px"></div>
+        <div style="font-size:11px;opacity:.75;margin-top:6px">After you change GEMINI_WRITE_MODEL: write every draft SAM wrote again with it (a draft a person changed stays).</div>
+        <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" data-bl="Write every draft again" onclick="beAdmRewriteAll('${org.org_id}')">Write every draft again</button><span id="be-all-msg" style="font-size:12px;line-height:1.5"></span></div>
         <div style="margin-top:16px;font-size:12px;font-weight:600">One review (BB)</div>
         <div style="font-size:11px;opacity:.75;margin-top:2px">One card per account in Review: the rep approves it, fixes one thing, or turns it down with a reason. Signals must touch the match list, never a near miss, and live as long as the windows below. A customer on the never-say list is never named.</div>
         <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="bb-on"> One review on for this company</label>
@@ -1626,6 +1634,12 @@ function beStatusRender(d){
   const a=d.alert,al=$('be-alert');
   if(al)al.innerHTML=a?'<div style="padding:10px 12px;border-radius:10px;border:1px solid #C0504D;background:rgba(192,80,77,.12);font-size:13px;line-height:1.5"><b style="color:#C0504D">Research needs attention.</b> '+atEsc(a.line)+' <span style="opacity:.7">'+atEsc(beWhen(a.at))+'</span></div>':'';
   $('be-ai').textContent=d.ai.line+(d.ai.has_key?'':' Research cannot run until GEMINI_API_KEY is set on the edge.');
+  const tdS='padding:3px 8px 3px 0;vertical-align:top',thS='text-align:left;padding:3px 8px 3px 0;font-weight:600;opacity:.75';
+  const jb=$('be-jobs');if(jb)jb.innerHTML=(d.ai.jobs||[]).length?'<table style="border-collapse:collapse;font-size:11.5px"><tr><th style="'+thS+'">Job</th><th style="'+thS+'">Model</th><th style="'+thS+'">Thinking</th><th style="'+thS+'">Secret</th></tr>'+d.ai.jobs.map(j=>'<tr data-bejob="'+atEsc(j.key)+'"><td style="'+tdS+'">'+atEsc(j.label)+'</td><td style="'+tdS+'"><b>'+atEsc(j.model)+'</b></td><td style="'+tdS+'">'+atEsc(j.thinking)+'</td><td style="'+tdS+';opacity:.75">'+atEsc(j.secret)+(j.set?' (set)':' (not set: default)')+'</td></tr>').join('')+'</table>':'';
+  const us=d.usage,ub=$('be-usage');
+  if(ub)ub.innerHTML=us&&us.by_job?'<div><b>Last 7 days.</b> '+atEsc(us.note)+'</div><table style="border-collapse:collapse;font-size:11.5px;margin-top:3px"><tr><th style="'+thS+'">Job</th><th style="'+thS+'">Calls</th><th style="'+thS+'">Tokens in</th><th style="'+thS+'">Tokens out</th><th style="'+thS+'">Web searches</th></tr>'+
+    us.by_job.map(j=>'<tr data-beuse="'+atEsc(j.job)+'"><td style="'+tdS+'">'+atEsc(j.label.split(' (')[0])+'</td><td style="'+tdS+'">'+beN(j.calls)+'</td><td style="'+tdS+'">'+beN(j.tokens_in)+'</td><td style="'+tdS+'">'+beN(j.tokens_out)+'</td><td style="'+tdS+'">'+beN(j.searches)+'</td></tr>').join('')+'</table>'+
+    ((us.by_model||[]).length?'<div style="margin-top:3px;opacity:.85">'+us.by_model.map(m=>atEsc(m.model)+': $'+Number(m.cost).toFixed(2)+' ('+beN(m.tokens_in)+' in, '+beN(m.tokens_out)+' out)').join(' · ')+(us.searches?' · web searches: $'+Number(us.search_cost).toFixed(2)+' ('+beN(us.searches)+')':'')+'</div>':''):'';
   const h=d.health;$('be-health').innerHTML=h?'<span style="color:'+(h.ok?'#2E7D4F':'#C0504D')+'">'+atEsc(h.line)+'</span> <span style="opacity:.7">Tested '+atEsc(beWhen(h.at))+'.</span>':'<span style="opacity:.75">Not tested yet. SAM tests once a day; press Test research to test now.</span>';
   const k=$('be-own-key'),m=$('be-own-model');if(k)k.checked=!!d.ai.own_key;if(m)m.checked=!!d.ai.own_model}
 async function beAdmLoad(orgId){
@@ -1636,7 +1650,7 @@ async function beAdmLoad(orgId){
   sel.innerHTML='<option value="">Pick a SAMpaign</option>'+_beCamps.map(c=>'<option value="'+atEsc(c.id)+'">'+atEsc(c.name)+' ('+beAccWord(c.accounts)+')</option>').join('');
   if(cur&&_beCamps.some(c=>c.id===cur))sel.value=cur;
   beStatusRender(d);beLabels()}
-function beAdmPick(orgId){_bePoll++;['be-rs-msg','be-why-msg','be-dr-msg','be-gate-msg','bb-out','bb-pv-msg','bb-pv-out'].forEach(k=>{const e=$(k);if(e)e.textContent=''});['be-progress','be-why','be-gate','bb-check','bb-cards'].forEach(k=>{const e=$(k);if(e)e.innerHTML=''});const bm=$('bd-msg');if(bm&&/^Pick a SAMpaign/.test(bm.textContent))bm.textContent='';beLabels();if(bbCid())beAdmProgress(orgId,true)}
+function beAdmPick(orgId){_bePoll++;_beCmpPoll++;['be-rs-msg','be-why-msg','be-dr-msg','be-gate-msg','be-cmp-msg','be-all-msg','bb-out','bb-pv-msg','bb-pv-out'].forEach(k=>{const e=$(k);if(e)e.textContent=''});['be-progress','be-why','be-gate','be-cmp','bb-check','bb-cards'].forEach(k=>{const e=$(k);if(e)e.innerHTML=''});const bm=$('bd-msg');if(bm&&/^Pick a SAMpaign/.test(bm.textContent))bm.textContent='';beLabels();if(bbCid())beAdmProgress(orgId,true)}
 function beNeed(o){if(bbCid())return true;o.textContent='Pick a SAMpaign above first.';return false}
 async function beAdmTest(orgId){const o=$('be-test-msg'),b=$('be-test');o.textContent='Testing: one search and one page read…';if(b)b.disabled=true;
   const d=await edgeCall('be_test_research',{org_id:orgId});if(b)b.disabled=false;
@@ -1646,6 +1660,42 @@ async function beAdmOwn(orgId){const o=$('be-own-msg');o.textContent='Saving…'
   const d=await edgeCall('be_ai_set',{org_id:orgId,own_key:$('be-own-key').checked,own_model:$('be-own-model').checked});
   if(!d||!d.ok){o.textContent=(d&&d.error)||'Could not save.';return}
   o.textContent='Saved. '+d.ai.line;beStatusRender(d)}
+function beN(n){n=Number(n)||0;return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':String(n)}
+function beMail(h){return String(h||'').replace(/<(?!\/?(br|b|p)\b)[^>]*>/gi,'').replace(/ on\w+=("[^"]*"|'[^']*')/gi,'')}
+let _beCmpPoll=0;
+function beCmpRender(orgId,cid,d){
+  const box=$('be-cmp');if(!box)return;
+  if(!d.pairs||!d.pairs.length){box.innerHTML='';return}
+  const col=(side,model)=>'<div style="border:1px solid rgba(127,127,127,.3);border-radius:8px;padding:8px 10px;min-width:0"><div style="font-size:11px;opacity:.75;margin-bottom:4px"><b>'+atEsc(model)+'</b>'+(side?' · '+side.words+' words':'')+'</div>'+(side?'<div style="font-size:12px;font-weight:600">'+atEsc(side.subject||'')+'</div><div style="font-size:12px;line-height:1.5;margin-top:4px">'+beMail(side.body)+'</div>':'<div style="font-size:12px;opacity:.7">Not written yet.</div>')+'</div>';
+  box.innerHTML=d.pairs.map(p=>'<div style="border-top:1px solid rgba(127,127,127,.25);padding:8px 0" data-becmp="'+atEsc(p.contact_id)+'"><div style="font-size:12px;font-weight:600;margin-bottom:4px">'+atEsc(p.name)+'</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px">'+col(p.a,d.a.model)+col(p.b,d.b.model)+'</div></div>').join('')+
+    '<div style="font-size:11.5px;opacity:.8;margin-top:4px">'+atEsc(d.price_note||'')+'</div>'+
+    (d.phase==='done'?'<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm" style="width:auto;padding:5px 12px" data-bekeep="a">Keep '+atEsc(d.a.model)+'</button><button class="btn btn-sm" style="width:auto;padding:5px 12px" data-bekeep="b">Keep '+atEsc(d.b.model)+'</button></div>':'');
+  box.querySelectorAll('[data-bekeep]').forEach(b=>{b.onclick=async()=>{box.querySelectorAll('[data-bekeep]').forEach(x=>x.disabled=true);const r=await edgeCall('be_write_compare',{org_id:orgId,campaign_id:cid,do:'keep',which:b.dataset.bekeep});
+    $('be-cmp-msg').innerHTML=r&&r.ok?'<b>'+atEsc(r.note)+'</b>':'<span style="color:#C0504D">'+atEsc((r&&r.error)||'Could not keep it.')+'</span>';if(r&&r.ok)beCmpRender(orgId,cid,r);else box.querySelectorAll('[data-bekeep]').forEach(x=>x.disabled=false)}})}
+async function beAdmCompare(orgId){
+  const o=$('be-cmp-msg'),box=$('be-cmp');if(!beNeed(o))return;const cid=bbCid(),c=beCamp();o.textContent='Checking…';box.innerHTML='';
+  const p=await edgeCall('be_write_compare',{org_id:orgId,campaign_id:cid});
+  if(!p||!p.ok){o.innerHTML='<span style="color:#C0504D">'+atEsc((p&&p.error)||'Could not check.')+'</span>';return}
+  o.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:5px 10px;margin-left:6px" id="be-cmp-go">Yes, write them twice</button>';
+  $('be-cmp-go').onclick=async()=>{$('be-cmp-go').disabled=true;o.textContent='Starting…';
+    let d=await edgeCall('be_write_compare',{org_id:orgId,campaign_id:cid,do:'start',model_a:p.model_a,model_b:p.model_b,contact_ids:p.ids});
+    if(!d||!d.ok){o.innerHTML='<span style="color:#C0504D">'+atEsc((d&&d.error)||'Could not start.')+'</span>';return}
+    const me=++_beCmpPoll;
+    for(let i=0;i<200&&d&&d.ok&&!['done','kept_a','kept_b'].includes(d.phase);i++){
+      o.textContent=d.line;beCmpRender(orgId,cid,d);
+      await new Promise(r=>setTimeout(r,3000));
+      if(me!==_beCmpPoll||cid!==bbCid())return;
+      d=await edgeCall('be_write_compare',{org_id:orgId,campaign_id:cid,do:'status'});
+    }
+    if(!d||!d.ok){o.innerHTML='<span style="color:#C0504D">'+atEsc((d&&d.error)||'Stopped.')+'</span>';return}
+    o.textContent=d.line;beCmpRender(orgId,cid,d)}}
+async function beAdmRewriteAll(orgId){
+  const o=$('be-all-msg');if(!beNeed(o))return;const cid=bbCid();o.textContent='Checking…';
+  const p=await edgeCall('be_drafts',{org_id:orgId,campaign_id:cid,all:true});
+  if(!p||!p.ok){o.textContent=(p&&p.error)||'Could not check.';return}
+  if(!p.count){o.textContent=p.note;return}
+  o.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:5px 10px;margin-left:6px" id="be-all-go">Yes, write '+p.count+' again</button>';
+  $('be-all-go').onclick=async()=>{$('be-all-go').disabled=true;o.textContent='Writing…';const d=await edgeCall('be_drafts',{org_id:orgId,campaign_id:cid,all:true,confirm:true});o.textContent=d&&d.ok?d.note:((d&&d.error)||'Could not write them again.')}}
 const BE_PHASE={search:'Searching',pages:'Reading pages',why:'Checking why it matters',save1:'Saving',more:'Finding second sources',save2:'Saving',done:'Done'};
 function beTable(p){
   const th=t=>'<th style="text-align:left;padding:4px 6px;font-weight:600;white-space:nowrap">'+t+'</th>',td=(t,st)=>'<td style="padding:4px 6px;vertical-align:top'+(st||'')+'">'+t+'</td>';
