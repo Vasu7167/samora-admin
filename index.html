@@ -548,7 +548,7 @@ function renderOrgPage(org, users, products=[], kv={}){
   const stages=s.deal_stages||[{key:'prospective',label:'Prospective'},{key:'value_prop',label:'Value Prop'},{key:'commercial',label:'Commercial'}];
   const features=s.features||{};
   window.__orgFeatures = features;   // kept so saveConfig can merge, not replace
-  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} try { apLoad(org.org_id) } catch(e) {} try { aqLoad(org.org_id) } catch(e) {} try { asLoad(org.org_id) } catch(e) {} try { atLoad(org.org_id) } catch(e) {} try { auLoad(org.org_id) } catch(e) {} try { beAdmLoad(org.org_id) } catch(e) {} try { bbAdmLoad(org.org_id) } catch(e) {} try { bdAdmLoad(org.org_id) } catch(e) {} }, 0);
+  setTimeout(function(){ try { aoLoad(org.org_id) } catch(e) {} try { apLoad(org.org_id) } catch(e) {} try { aqLoad(org.org_id) } catch(e) {} try { asLoad(org.org_id) } catch(e) {} try { atLoad(org.org_id) } catch(e) {} try { auLoad(org.org_id) } catch(e) {} try { beAdmLoad(org.org_id) } catch(e) {} try { bbAdmLoad(org.org_id) } catch(e) {} try { bdAdmLoad(org.org_id) } catch(e) {} try { bjAdmLoad(org.org_id) } catch(e) {} }, 0);
   const roles=s.role_labels||{};
   const icp=s.icp_definition||{};
   _kvCache = kv || {};
@@ -1117,6 +1117,33 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div id="bd-desc" style="display:grid;gap:8px;margin-top:8px"></div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bdAdmAddSeg()">Add an audience</button><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="bdAdmSave('${org.org_id}')">Save tags and wording</button><span id="bd-msg" style="font-size:12px;line-height:1.4"></span></div>
         <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bdAdmOpen('${org.org_id}')" data-bl="Open the rep's screen (Samora view)">Open the rep's screen (Samora view)</button><span style="font-size:11px;opacity:.75">For the SAMpaign picked above. Opens the rep's own Accounts screen with Samora's check on; one switch shows exactly what the rep sees.</span></div>
+        <div id="bj-sec" style="margin-top:18px;padding-top:12px;border-top:1px solid rgba(128,128,128,.25)">
+          <div style="font-size:12px;font-weight:600">How SAM writes for this company (BJ)</div>
+          <div style="font-size:11px;opacity:.75;margin-top:2px">First emails in four short paragraphs: the news, one open question, the company, the ask. With older news SAM says it as something already in place; with none, it writes for the account's industry. Every ticked person also gets a LinkedIn note that asks one question. These settings are this company's own.</div>
+          <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:8px"><input type="checkbox" id="bj-on" checked> On for this company</label>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px 10px;margin-top:6px">
+            <label style="font-size:11px">News counts as recent for (days)<input id="bj-recent" type="number" min="7" max="730" style="width:100%;font-size:12px" placeholder="100"></label>
+            <label style="font-size:11px">Words in a first email, from<input id="bj-w0" type="number" min="30" max="250" style="width:100%;font-size:12px" placeholder="70"></label>
+            <label style="font-size:11px">to<input id="bj-w1" type="number" min="30" max="250" style="width:100%;font-size:12px" placeholder="110"></label>
+            <label style="font-size:11px">Customer names may appear from<select id="bj-cust" style="width:100%;font-size:12px"><option value="first">The first email</option><option value="followup1">Follow-up 1</option><option value="never">Never</option></select></label>
+          </div>
+          <label style="font-size:11px;display:block;margin-top:6px">Never these words, for every audience (one per line)<textarea id="bj-never" rows="2" style="width:100%;font-size:12px" placeholder="processes"></textarea></label>
+          <div style="font-size:11px;margin-top:6px">What each person cares about, one line per tag (SAM uses it in the paragraph about the company)</div>
+          <div id="bj-pitch" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 10px;margin-top:4px">
+            <label style="font-size:11px"><span id="bj-pl-champion">Runs implementation</span><input id="bj-p-champion" style="width:100%;font-size:12px" placeholder="Every new group live without a feed project"></label>
+            <label style="font-size:11px"><span id="bj-pl-evaluator">Owns the data and IT</span><input id="bj-p-evaluator" style="width:100%;font-size:12px" placeholder="One secure connection to maintain"></label>
+            <label style="font-size:11px"><span id="bj-pl-buyer">Signs off</span><input id="bj-p-buyer" style="width:100%;font-size:12px" placeholder="Fewer people on feeds as groups grow"></label>
+          </div>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="bjAdmSave('${org.org_id}')">Save how SAM writes</button><span id="bj-msg" style="font-size:12px;line-height:1.4"></span></div>
+          <div style="margin-top:12px;font-size:12px;font-weight:600">Each account's segment, for the SAMpaign picked above</div>
+          <div style="font-size:11px;opacity:.75;margin-top:2px">An account with no recent news gets an email written for its segment, in that audience's words. Without a segment it waits.</div>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bjAdmSegs('${org.org_id}')" data-bl="Show accounts">Show accounts</button><span id="bj-seg-msg" style="font-size:12px;line-height:1.4"></span></div>
+          <div id="bj-segs" style="margin-top:6px"></div>
+          <div style="margin-top:12px;font-size:12px;font-weight:600">Before the rep sees it</div>
+          <div style="font-size:11px;opacity:.75;margin-top:2px">1. Write everything again with these settings (a draft or note a person changed stays). 2. Run the writing gate. 3. Read every email and note once, then open it to the rep.</div>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" data-bl="Write everything again" onclick="beAdmRewriteAll('${org.org_id}','bj-all-msg')">Write everything again</button><button class="btn btn-sm" style="width:auto;padding:6px 12px" data-bl="Run the writing gate" onclick="bjAdmGate('${org.org_id}')">Run the writing gate</button><span id="bj-all-msg" style="font-size:12px;line-height:1.5"></span></div>
+          <div id="bj-gate" style="margin-top:6px"></div>
+        </div>
       </div>
     </div>
 
@@ -1609,17 +1636,47 @@ async function bbAdmHistory(orgId){
   };
 }
 // ── Drop BD: tags for people, wording per audience, and the rep's own screen ──
-function bdSegRow(d){d=d||{segment:'',lead:[],alone:[]};const el=document.createElement('div');el.className='bd-seg';el.style.cssText='display:grid;grid-template-columns:minmax(120px,160px) 1fr 1fr 28px;gap:6px;align-items:start';
-  el.innerHTML='<input data-k="segment" style="font-size:12px" placeholder="Audience, e.g. TPA" value="'+atEsc(d.segment||'')+'"><textarea data-k="lead" rows="2" style="font-size:12px" placeholder="Lead with (one per line)">'+atEsc((d.lead||[]).join('\n'))+'</textarea><textarea data-k="alone" rows="2" style="font-size:12px" placeholder="Never alone (one per line)">'+atEsc((d.alone||[]).join('\n'))+'</textarea><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 8px" title="Remove" onclick="this.parentNode.remove()">x</button>';
+function bdSegRow(d){d=d||{segment:'',lead:[],alone:[]};const el=document.createElement('div');el.className='bd-seg';el.style.cssText='display:grid;grid-template-columns:minmax(120px,160px) 1fr 1fr 28px;gap:6px;align-items:start;padding:8px;border:1px solid rgba(128,128,128,.25);border-radius:8px';
+  el.innerHTML='<input data-k="segment" style="font-size:12px" placeholder="Audience, e.g. TPA" value="'+atEsc(d.segment||'')+'"><textarea data-k="lead" rows="2" style="font-size:12px" placeholder="Lead with (one per line)">'+atEsc((d.lead||[]).join('\n'))+'</textarea><textarea data-k="alone" rows="2" style="font-size:12px" placeholder="Never alone (one per line)">'+atEsc((d.alone||[]).join('\n'))+'</textarea><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 8px" title="Remove" onclick="this.parentNode.remove()">x</button>'
+    +'<label style="font-size:11px;grid-column:1/3">Say it like this<textarea data-k="say" rows="2" style="width:100%;font-size:12px" placeholder="The company\'s own words for this audience, e.g. pre-connected to 110+ HR and payroll tools">'+atEsc(d.say||'')+'</textarea></label>'
+    +'<label style="font-size:11px;grid-column:3/5">Never these words<textarea data-k="never" rows="2" style="width:100%;font-size:12px" placeholder="One per line, e.g. processes">'+atEsc((d.never||[]).join('\n'))+'</textarea></label>';
   return el}
 function bdAdmAddSeg(d){const box=$('bd-desc');if(box)box.appendChild(bdSegRow(d))}
 async function bdAdmLoad(orgId){const d=await edgeCall('bd_cfg_get',{org_id:orgId});if(!d||!d.ok||!$('bd-desc'))return;['champion','evaluator','buyer'].forEach(k=>{const i=$('bd-t-'+k);if(i)i.value=(d.tags||{})[k]||''});$('bd-desc').innerHTML='';(d.describe||[]).forEach(x=>bdAdmAddSeg(x));if(!(d.describe||[]).length)bdAdmAddSeg();$('bd-msg').textContent=d.set_by?'Saved by '+d.set_by+' on '+String(d.set_at||'').slice(0,10)+'.':'Using the default tags.'}
 async function bdAdmSave(orgId){const tags={};['champion','evaluator','buyer'].forEach(k=>{const v=($('bd-t-'+k)||{}).value;if(v&&v.trim())tags[k]=v.trim()});
   const L=v=>String(v||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  const describe=[...document.querySelectorAll('#bd-desc .bd-seg')].map(r=>({segment:r.querySelector('[data-k=segment]').value.trim(),lead:L(r.querySelector('[data-k=lead]').value),alone:L(r.querySelector('[data-k=alone]').value)})).filter(x=>x.segment);
+  const describe=[...document.querySelectorAll('#bd-desc .bd-seg')].map(r=>({segment:r.querySelector('[data-k=segment]').value.trim(),lead:L(r.querySelector('[data-k=lead]').value),alone:L(r.querySelector('[data-k=alone]').value),say:String((r.querySelector('[data-k=say]')||{}).value||'').replace(/\s+/g,' ').trim().slice(0,400),never:L((r.querySelector('[data-k=never]')||{}).value)})).filter(x=>x.segment);
   const bad=describe.find(x=>x.alone.length&&!x.lead.length);if(bad){$('bd-msg').innerHTML='<span style="color:#C0504D">'+atEsc(bad.segment)+': say what to lead with before what never stands alone.</span>';return}
   const d=await edgeCall('bd_cfg_set',{org_id:orgId,tags,describe});
   $('bd-msg').innerHTML=d&&d.ok?'Saved. '+describe.length+' audience'+(describe.length===1?'':'s')+'; SAM uses them in the next emails it writes.':'<span style="color:#C0504D">'+atEsc((d&&d.error)||'Could not save.')+'</span>'}
+// ── Drop BJ: how SAM writes, per company; segments; the writing gate ──
+async function bjAdmLoad(orgId){if(!$('bj-sec'))return;const d=await edgeCall('bd_bj_cfg',{org_id:orgId});if(!d||!d.ok)return;const c=d.cfg||{};
+  $('bj-on').checked=c.on!==false;$('bj-recent').value=c.recent_days||'';$('bj-w0').value=(c.words||[])[0]||'';$('bj-w1').value=(c.words||[])[1]||'';$('bj-cust').value=c.customers_from||'first';$('bj-never').value=(c.never||[]).join('\n');
+  ['champion','evaluator','buyer'].forEach(k=>{const i=$('bj-p-'+k);if(i)i.value=(c.pitch||{})[k]||'';const l=$('bj-pl-'+k);if(l&&d.tags&&d.tags[k])l.textContent=d.tags[k]});
+  $('bj-msg').textContent=c.set_by?'Saved by '+c.set_by+' on '+String(c.set_at||'').slice(0,10)+'.':'Using the defaults: recent for 100 days, 70 to 110 words.'}
+async function bjAdmSave(orgId){const o=$('bj-msg');const r=Number($('bj-recent').value||100),w0=Number($('bj-w0').value||70),w1=Number($('bj-w1').value||110);
+  if(!(r>=7&&r<=730)){o.innerHTML='<span style="color:#C0504D">Recent is between 7 and 730 days.</span>';return}
+  if(!(w0>=30&&w1<=250&&w0<w1)){o.innerHTML='<span style="color:#C0504D">Words: a lower and a higher number between 30 and 250.</span>';return}
+  const pitch={};['champion','evaluator','buyer'].forEach(k=>{pitch[k]=String(($('bj-p-'+k)||{}).value||'').trim()});
+  const cfg={on:$('bj-on').checked,recent_days:r,words:[w0,w1],customers_from:$('bj-cust').value,never:String($('bj-never').value||'').split(/\n+/).map(x=>x.trim()).filter(Boolean),pitch};
+  o.textContent='Saving…';const d=await edgeCall('bd_bj_cfg',{org_id:orgId,set:true,cfg});
+  o.innerHTML=d&&d.ok?'Saved. SAM uses this in the next emails and notes it writes; Write everything again to use it now.':'<span style="color:#C0504D">'+atEsc((d&&d.error)||'Could not save.')+'</span>'}
+async function bjAdmSegs(orgId,save){const o=$('bj-seg-msg'),box=$('bj-segs');const cid=bbCid();if(!cid){o.textContent='Pick a SAMpaign above first.';return}
+  const body={org_id:orgId,campaign_id:cid};
+  if(save){const segs={};box.querySelectorAll('select[data-aid]').forEach(s=>{segs[s.dataset.aid]=s.value==='__other'?String((box.querySelector('input[data-aid="'+s.dataset.aid+'"]')||{}).value||'').trim():s.value});body.segments=segs}
+  o.textContent=save?'Saving…':'Loading…';const d=await edgeCall('bd_bj_segments',body);
+  if(!d||!d.ok){o.textContent=(d&&d.error)||'Could not load.';return}
+  const aud=[...new Set([...(d.audiences||[]),...(d.default_segment?[d.default_segment]:[])].filter(Boolean))];const none=d.accounts.filter(a=>!a.segment).length;
+  o.textContent=(save?'Saved. ':'')+d.accounts.length+' account'+(d.accounts.length===1?'':'s')+(none?', '+none+' with no segment (they wait when there is no news)':', every one with a segment')+'.';
+  box.innerHTML='<div style="display:grid;grid-template-columns:minmax(160px,1fr) minmax(160px,220px);gap:4px 10px;align-items:center;font-size:12px">'+d.accounts.map(a=>{const known=!a.segment||aud.includes(a.segment);
+    return '<div>'+atEsc(a.name)+' <span style="opacity:.6">'+atEsc(a.domain)+'</span></div><div style="display:flex;gap:4px"><select data-aid="'+atEsc(a.account_id)+'" style="font-size:12px;flex:1" onchange="var i=this.parentNode.querySelector(\'input\');if(i)i.style.display=this.value===\'__other\'?\'\':\'none\'"><option value="">No segment</option>'+aud.map(x=>'<option'+(x===a.segment?' selected':'')+'>'+atEsc(x)+'</option>').join('')+'<option value="__other"'+(known?'':' selected')+'>Other…</option></select><input data-aid="'+atEsc(a.account_id)+'" style="font-size:12px;width:90px;'+(known?'display:none':'')+'" value="'+(known?'':atEsc(a.segment))+'" placeholder="Segment"></div>'}).join('')+'</div>'
+    +'<div class="row" style="gap:8px;margin-top:6px"><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="bjAdmSegs(\''+atEsc(orgId)+'\',true)">Save segments</button></div>'}
+async function bjAdmGate(orgId){const o=$('bj-all-msg'),box=$('bj-gate');const cid=bbCid();if(!cid){o.textContent='Pick a SAMpaign above first.';return}
+  o.textContent='Checking every email and note…';const d=await edgeCall('bd_bj_gate',{org_id:orgId,campaign_id:cid});
+  if(!d||!d.ok){o.textContent=(d&&d.error)||'Could not check.';return}
+  o.innerHTML=(d.ready?'<b style="color:#2E7D32">Ready.</b> ':'<b style="color:#C0504D">Not ready.</b> ')+atEsc(d.line||'');
+  box.innerHTML='<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr style="text-align:left;opacity:.75"><th style="padding:4px">Check</th><th style="padding:4px;width:70px">Should be</th><th style="padding:4px;width:70px">Is</th><th style="padding:4px;width:40px"></th></tr></thead><tbody>'
+    +d.rows.map(r=>'<tr style="border-top:1px solid rgba(128,128,128,.2);vertical-align:top"><td style="padding:4px">'+atEsc(r.label)+((r.items||[]).length?'<details style="margin-top:2px"><summary style="cursor:pointer;opacity:.8">'+r.items.length+' to fix</summary>'+r.items.slice(0,30).map(i=>'<div style="margin:2px 0 0 10px"><b>'+atEsc(i.name)+'</b>'+(i.account&&i.account!==i.name?' at '+atEsc(i.account):'')+': '+atEsc(i.why)+'</div>').join('')+'</details>':'')+'</td><td style="padding:4px">'+atEsc(r.want)+'</td><td style="padding:4px">'+atEsc(r.value)+'</td><td style="padding:4px;font-weight:700;color:'+(r.pass?'#2E7D32':'#C0504D')+'">'+(r.pass?'Yes':'No')+'</td></tr>').join('')+'</tbody></table>'}
 function bdAdmOpen(orgId){const cid=bbCid();if(!cid){$('bd-msg').textContent='Pick a SAMpaign above first.';return}window.open('https://os.samoraglobal.com/?org='+encodeURIComponent(orgId)+'&sampaign='+encodeURIComponent(cid),'_blank','noopener')}
 // ── Drop BE: go live. The key and model in use, Test research, research as a job, the gate ──
 let _beCamps=[],_bePoll=0;
@@ -1689,13 +1746,13 @@ async function beAdmCompare(orgId){
     }
     if(!d||!d.ok){o.innerHTML='<span style="color:#C0504D">'+atEsc((d&&d.error)||'Stopped.')+'</span>';return}
     o.textContent=d.line;beCmpRender(orgId,cid,d)}}
-async function beAdmRewriteAll(orgId){
-  const o=$('be-all-msg');if(!beNeed(o))return;const cid=bbCid();o.textContent='Checking…';
+async function beAdmRewriteAll(orgId,outId){
+  const o=$(outId||'be-all-msg');if(!beNeed(o))return;const cid=bbCid();o.textContent='Checking…';
   const p=await edgeCall('be_drafts',{org_id:orgId,campaign_id:cid,all:true});
   if(!p||!p.ok){o.textContent=(p&&p.error)||'Could not check.';return}
   if(!p.count){o.textContent=p.note;return}
-  o.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:5px 10px;margin-left:6px" id="be-all-go">Yes, write '+p.count+' again</button>';
-  $('be-all-go').onclick=async()=>{$('be-all-go').disabled=true;o.textContent='Writing…';const d=await edgeCall('be_drafts',{org_id:orgId,campaign_id:cid,all:true,confirm:true});o.textContent=d&&d.ok?d.note:((d&&d.error)||'Could not write them again.')}}
+  const goId=(outId||'be-all-msg')+'-go';o.innerHTML=atEsc(p.note)+' <button class="btn btn-sm" style="width:auto;padding:5px 10px;margin-left:6px" id="'+goId+'">Yes, write '+p.count+' again</button>';
+  $(goId).onclick=async()=>{$(goId).disabled=true;o.textContent='Writing…';const d=await edgeCall('be_drafts',{org_id:orgId,campaign_id:cid,all:true,confirm:true});o.textContent=d&&d.ok?d.note:((d&&d.error)||'Could not write them again.')}}
 const BE_PHASE={search:'Searching',pages:'Reading pages',why:'Checking why it matters',save1:'Saving',more:'Finding second sources',save2:'Saving',done:'Done'};
 function beTable(p){
   const th=t=>'<th style="text-align:left;padding:4px 6px;font-weight:600;white-space:nowrap">'+t+'</th>',td=(t,st)=>'<td style="padding:4px 6px;vertical-align:top'+(st||'')+'">'+t+'</td>';
