@@ -1089,6 +1089,12 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div id="be-cmp" style="margin-top:6px"></div>
         <div style="font-size:11px;opacity:.75;margin-top:6px">After you change GEMINI_WRITE_MODEL: write every draft SAM wrote again with it (a draft a person changed stays).</div>
         <div class="row" style="gap:8px;margin-top:4px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" data-bl="Write every draft again" onclick="beAdmRewriteAll('${org.org_id}')">Write every draft again</button><span id="be-all-msg" style="font-size:12px;line-height:1.5"></span></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">6. Split this SAMpaign (BL)</div>
+        <div style="font-size:11px;opacity:.75;margin-top:2px">Moves some accounts to a new SAMpaign, with their people, drafts, notes, ticks and approvals. Nothing is sent, queued or researched by a split. The new one starts in the same mode (preview or open).</div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><label style="font-size:12px" for="bl-split-n">First</label><input id="bl-split-n" type="number" min="1" style="width:70px;font-size:12px" placeholder="half"><span style="font-size:12px">most ready accounts, or pick them below.</span></div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><label style="font-size:12px" for="bl-split-name">Name of the new one</label><input id="bl-split-name" style="font-size:12px;min-width:260px" placeholder="(SAMpaign name), part 2"></div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" data-bl="Show the split" onclick="blAdmSplit('${org.org_id}',false)">Show the split</button><span id="bl-split-msg" style="font-size:12px"></span></div>
+        <div id="bl-split" style="margin-top:6px"></div>
         <div style="margin-top:16px;font-size:12px;font-weight:600">One review (BB)</div>
         <div style="font-size:11px;opacity:.75;margin-top:2px">One card per account in Review: the rep approves it, fixes one thing, or turns it down with a reason. Signals must touch the match list, never a near miss, and live as long as the windows below. A customer on the never-say list is never named.</div>
         <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="bb-on"> One review on for this company</label>
@@ -1713,7 +1719,7 @@ async function beAdmLoad(orgId){
   sel.innerHTML='<option value="">Pick a SAMpaign</option>'+_beCamps.map(c=>'<option value="'+atEsc(c.id)+'">'+atEsc(c.name)+' ('+beAccWord(c.accounts)+')</option>').join('');
   if(cur&&_beCamps.some(c=>c.id===cur))sel.value=cur;
   beStatusRender(d);beLabels()}
-function beAdmPick(orgId){_bePoll++;_beCmpPoll++;['be-rs-msg','be-why-msg','be-dr-msg','be-gate-msg','be-cmp-msg','be-all-msg','bb-out','bb-pv-msg','bb-pv-out'].forEach(k=>{const e=$(k);if(e)e.textContent=''});['be-progress','be-why','be-gate','be-cmp','bb-check','bb-cards'].forEach(k=>{const e=$(k);if(e)e.innerHTML=''});const bm=$('bd-msg');if(bm&&/^Pick a SAMpaign/.test(bm.textContent))bm.textContent='';beLabels();if(bbCid())beAdmProgress(orgId,true)}
+function beAdmPick(orgId){_bePoll++;_beCmpPoll++;['be-rs-msg','be-why-msg','be-dr-msg','be-gate-msg','be-cmp-msg','be-all-msg','bb-out','bb-pv-msg','bb-pv-out','bl-split-msg'].forEach(k=>{const e=$(k);if(e)e.textContent=''});_blSplit=null;['be-progress','be-why','be-gate','be-cmp','bb-check','bb-cards','bl-split'].forEach(k=>{const e=$(k);if(e)e.innerHTML=''});const bm=$('bd-msg');if(bm&&/^Pick a SAMpaign/.test(bm.textContent))bm.textContent='';beLabels();if(bbCid())beAdmProgress(orgId,true)}
 function beNeed(o){if(bbCid())return true;o.textContent='Pick a SAMpaign above first.';return false}
 async function beAdmTest(orgId){const o=$('be-test-msg'),b=$('be-test');o.textContent='Testing: one search and one page read…';if(b)b.disabled=true;
   const d=await edgeCall('be_test_research',{org_id:orgId});if(b)b.disabled=false;
@@ -1832,6 +1838,27 @@ async function beAdmWhyList(orgId){
     m.innerHTML=r&&r.ok?'<span style="color:#2E7D4F">'+atEsc(r.note)+'</span>':'<span style="color:#C0504D">'+atEsc((r&&r.error)||'Could not save it.')+'</span>'}})}
 // ── Drop BC: preview a SAMpaign, research it again, read every card, mark each source ──
 function bbCid(){return $('be-camp')&&$('be-camp').value}
+// ── Drop BL (BL8): split a SAMpaign. Preview first, then one confirm. ──
+let _blSplit=null;
+function blSplitPicked(){const box=$('bl-split');return box?[...box.querySelectorAll('input[data-aid]:checked')].map(i=>i.dataset.aid):[]}
+function blSplitCount(){const m=$('bl-split-count');if(m)m.textContent=blSplitPicked().length+' picked'}
+function blSplitPick(kind){const box=$('bl-split');if(!box||!_blSplit)return;const n=Math.max(1,parseInt(($('bl-split-n')||{}).value,10)||Math.ceil(_blSplit.order.length/2));
+  box.querySelectorAll('input[data-aid]').forEach((i,ix)=>{const a=_blSplit.order[ix];i.checked=kind==='three'?a.people>=3:kind==='first'?ix<n:false});blSplitCount()}
+async function blAdmSplit(orgId,confirm){const o=$('bl-split-msg'),box=$('bl-split');const cid=bbCid();if(!cid){o.textContent='Pick a SAMpaign above first.';return}
+  const body={org_id:orgId,campaign_id:cid,name:String(($('bl-split-name')||{}).value||'').trim()};
+  const picked=_blSplit&&_blSplit.cid===cid?blSplitPicked():[];
+  if(picked.length)body.account_ids=picked;else{const n=parseInt(($('bl-split-n')||{}).value,10);if(n>0)body.first_n=n}
+  if(confirm)body.confirm=true;
+  o.textContent=confirm?'Splitting…':'Working it out…';const d=await edgeCall('bd_split',body);
+  if(!d||!d.ok){o.innerHTML='<span style="color:#C0504D">'+atEsc((d&&d.error)||'Could not split.')+'</span>';return}
+  if(!d.preview){_blSplit=null;box.innerHTML='';o.innerHTML='<b style="color:#2E7D32">Done.</b> '+atEsc(d.note||'');try{if(typeof beAdmLoad==='function')beAdmLoad(orgId)}catch(_e){}return}
+  _blSplit={cid,order:d.order||[]};const pk=new Set((d.pick||[]).map(String));
+  o.textContent=d.note||'';
+  box.innerHTML='<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;margin-bottom:4px"><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 10px" onclick="blSplitPick(\'three\')">Accounts with 3+ people</button><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 10px" onclick="blSplitPick(\'first\')">First N most ready</button><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 10px" onclick="blSplitPick(\'none\')">Clear</button><span id="bl-split-count" style="opacity:.75"></span></div>'
+    +'<div style="max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:4px 8px">'+_blSplit.order.map((a,ix)=>'<label style="display:grid;grid-template-columns:22px 1fr 80px 90px 70px;gap:6px;align-items:center;font-size:12px;padding:2px 0"><input type="checkbox" data-aid="'+atEsc(a.account_id)+'"'+(pk.has(String(a.account_id))?' checked':'')+' onchange="blSplitCount()"><span>'+(ix+1)+'. '+atEsc(a.name)+'</span><span>'+(a.people===1?'1 person':a.people+' people')+'</span><span>'+a.with_email+' with email</span><span style="opacity:.75">'+(a.live?'live signal':'')+'</span></label>').join('')+'</div>'
+    +'<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="blAdmSplit(\''+atEsc(orgId)+'\',false)">Show again with these</button><button class="btn btn-sm" style="width:auto;padding:6px 12px" id="bl-split-go">Yes, split</button></div>';
+  blSplitCount();
+  $('bl-split-go').onclick=()=>{if(blSplitPicked().length!==pk.size||blSplitPicked().some(x=>!pk.has(x))){o.textContent='You changed the picks: Show again with these first, so you see what moves.';return}$('bl-split-go').disabled=true;blAdmSplit(orgId,true)}}
 async function bbAdmPreview(orgId,mode){
   const o=$('bb-pv-msg'),cid=bbCid(); if(!o)return;
   if(!cid){o.textContent='Pick a SAMpaign above first.';return}
