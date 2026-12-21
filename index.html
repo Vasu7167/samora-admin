@@ -1095,6 +1095,17 @@ function renderOrgPage(org, users, products=[], kv={}){
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><label style="font-size:12px" for="bl-split-name">Name of the new one</label><input id="bl-split-name" style="font-size:12px;min-width:260px" placeholder="(SAMpaign name), part 2"></div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" data-bl="Show the split" onclick="blAdmSplit('${org.org_id}',false)">Show the split</button><span id="bl-split-msg" style="font-size:12px"></span></div>
         <div id="bl-split" style="margin-top:6px"></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">7. Finding people (BM)</div>
+        <div style="font-size:11px;opacity:.75;margin-top:2px">For this company. Committees off means Find people searches each account for the SAMpaign's own titles, and company roles do not decide who is found. Reveals are the people whose email is bought per account; the rest wait as names and titles.</div>
+        <div class="row" style="gap:12px;margin-top:6px;flex-wrap:wrap;align-items:center;font-size:12px">
+          <label><input type="checkbox" id="bm-comm"> Committees</label>
+          <label><input type="checkbox" id="bm-lip"> Read LinkedIn when too few are found</label>
+          <label><input type="checkbox" id="bm-rs"> Research new accounts by itself</label>
+          <label for="bm-rev">Reveal per account</label><input id="bm-rev" type="number" min="1" max="25" style="width:60px;font-size:12px">
+          <label for="bm-keep">Keep from LinkedIn</label><input id="bm-keep" type="number" min="1" max="25" style="width:60px;font-size:12px">
+        </div>
+        <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bmAdmCfg('${org.org_id}',false)">Load</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bmAdmCfg('${org.org_id}',true)">Save</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bmAdmTrace('${org.org_id}')">What each search did</button><span id="bm-msg" style="font-size:12px"></span></div>
+        <div id="bm-trace" style="margin-top:6px"></div>
         <div style="margin-top:16px;font-size:12px;font-weight:600">One review (BB)</div>
         <div style="font-size:11px;opacity:.75;margin-top:2px">One card per account in Review: the rep approves it, fixes one thing, or turns it down with a reason. Signals must touch the match list, never a near miss, and live as long as the windows below. A customer on the never-say list is never named.</div>
         <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="bb-on"> One review on for this company</label>
@@ -1719,7 +1730,7 @@ async function beAdmLoad(orgId){
   sel.innerHTML='<option value="">Pick a SAMpaign</option>'+_beCamps.map(c=>'<option value="'+atEsc(c.id)+'">'+atEsc(c.name)+' ('+beAccWord(c.accounts)+')</option>').join('');
   if(cur&&_beCamps.some(c=>c.id===cur))sel.value=cur;
   beStatusRender(d);beLabels()}
-function beAdmPick(orgId){_bePoll++;_beCmpPoll++;['be-rs-msg','be-why-msg','be-dr-msg','be-gate-msg','be-cmp-msg','be-all-msg','bb-out','bb-pv-msg','bb-pv-out','bl-split-msg'].forEach(k=>{const e=$(k);if(e)e.textContent=''});_blSplit=null;['be-progress','be-why','be-gate','be-cmp','bb-check','bb-cards','bl-split'].forEach(k=>{const e=$(k);if(e)e.innerHTML=''});const bm=$('bd-msg');if(bm&&/^Pick a SAMpaign/.test(bm.textContent))bm.textContent='';beLabels();if(bbCid())beAdmProgress(orgId,true)}
+function beAdmPick(orgId){_bePoll++;_beCmpPoll++;['be-rs-msg','be-why-msg','be-dr-msg','be-gate-msg','be-cmp-msg','be-all-msg','bb-out','bb-pv-msg','bb-pv-out','bl-split-msg'].forEach(k=>{const e=$(k);if(e)e.textContent=''});_blSplit=null;['be-progress','be-why','be-gate','be-cmp','bb-check','bb-cards','bl-split','bm-trace'].forEach(k=>{const e=$(k);if(e)e.innerHTML=''});const bm=$('bd-msg');if(bm&&/^Pick a SAMpaign/.test(bm.textContent))bm.textContent='';beLabels();if(bbCid())beAdmProgress(orgId,true)}
 function beNeed(o){if(bbCid())return true;o.textContent='Pick a SAMpaign above first.';return false}
 async function beAdmTest(orgId){const o=$('be-test-msg'),b=$('be-test');o.textContent='Testing: one search and one page read…';if(b)b.disabled=true;
   const d=await edgeCall('be_test_research',{org_id:orgId});if(b)b.disabled=false;
@@ -1838,6 +1849,19 @@ async function beAdmWhyList(orgId){
     m.innerHTML=r&&r.ok?'<span style="color:#2E7D4F">'+atEsc(r.note)+'</span>':'<span style="color:#C0504D">'+atEsc((r&&r.error)||'Could not save it.')+'</span>'}})}
 // ── Drop BC: preview a SAMpaign, research it again, read every card, mark each source ──
 function bbCid(){return $('be-camp')&&$('be-camp').value}
+// ── Drop BM: the company's Finding people switches, and what each search did. ──
+async function bmAdmCfg(orgId,save){const o=$('bm-msg');const body={org_id:orgId};
+  if(save)body.set={committees:!!$('bm-comm').checked,li_people:!!$('bm-lip').checked,auto_research:!!$('bm-rs').checked,reveal_per_account:parseInt($('bm-rev').value,10)||5,li_keep:parseInt($('bm-keep').value,10)||8};
+  o.textContent=save?'Saving…':'Loading…';const d=await edgeCall('bm_cfg',body);
+  if(!d||!d.ok){o.innerHTML='<span style="color:#C0504D">'+atEsc((d&&d.error)||'Could not load.')+'</span>';return}
+  const c=d.cfg||{};$('bm-comm').checked=!!c.committees;$('bm-lip').checked=!!c.li_people;$('bm-rs').checked=!!c.auto_research;$('bm-rev').value=c.reveal_per_account||5;$('bm-keep').value=c.li_keep||8;
+  o.textContent=(save?'Saved. ':'')+(c.committees_set===false?'Committees: '+(c.committees?'on, because a one-review programme is running':'off (default)')+'.':'')+(c.by?' Last changed by '+c.by+'.':'')}
+async function bmAdmTrace(orgId){const o=$('bm-trace');const cid=bbCid();if(!cid){o.textContent='Pick a SAMpaign above first.';return}
+  o.textContent='Loading…';const d=await edgeCall('bm_trace',{org_id:orgId,campaign_id:cid});
+  if(!d||!d.ok){o.innerHTML='<span style="color:#C0504D">'+atEsc((d&&d.error)||'Could not load.')+'</span>';return}
+  const it=d.items||[];if(!it.length){o.textContent='No searches recorded for this SAMpaign yet.';return}
+  o.innerHTML='<div style="max-height:280px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:12px"><div style="display:grid;grid-template-columns:130px 1fr 70px 70px 60px 60px;gap:6px;font-weight:600;padding:3px 0"><span>When</span><span>Account</span><span>From</span><span>Previews</span><span>Revealed</span><span>Kept</span></div>'
+    +it.map(x=>'<div style="display:grid;grid-template-columns:130px 1fr 70px 70px 60px 60px;gap:6px;padding:3px 0;border-top:1px solid var(--border)"><span>'+atEsc(new Date(x.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+'</span><span>'+atEsc(x.account||'')+(x.li?' · LinkedIn read queued':'')+(x.note?'<br><span style="opacity:.7">'+atEsc(String(x.note).slice(0,160))+'</span>':'')+'</span><span>'+atEsc(x.provider||'')+'</span><span>'+(x.previews||0)+'</span><span>'+(x.revealed||0)+'</span><span>'+(x.kept||0)+'</span></div>').join('')+'</div>'}
 // ── Drop BL (BL8): split a SAMpaign. Preview first, then one confirm. ──
 let _blSplit=null;
 function blSplitPicked(){const box=$('bl-split');return box?[...box.querySelectorAll('input[data-aid]:checked')].map(i=>i.dataset.aid):[]}
