@@ -488,6 +488,7 @@ const ADMIN_SECTIONS = [
   { key:'integrations', label:'Integrations' },
   { key:'bulk',         label:'Bulk setup' },
   { key:'golive',       label:'Go live' },
+  { key:'runsafety',    label:'Run safety' },
   { key:'usage',        label:'Usage' }
 ];
 let _activeSection = 'people';
@@ -1213,6 +1214,31 @@ function renderOrgPage(org, users, products=[], kv={}){
       </div>
     </div>
 
+    <!-- ══ RUN SAFETY (Drop BO) ══ -->
+    <div class="section" id="sec-runsafety">
+      <div class="card">
+        <div class="card-title">Mailbox limits</div>
+        <div class="card-sub">Each mailbox's daily limit, what it sent today, and the warm-up number for its age. A limit above the warm-up number is allowed, and it is said.</div>
+        <div class="row" style="gap:8px;margin-top:6px;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="boAdmMb('${org.org_id}')">Load</button><span id="bo-mb-msg" style="font-size:11.5px;opacity:.8"></span></div>
+        <div id="bo-mb" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Inbox test</div>
+        <div class="card-sub">Two or three addresses the company can check (Gmail, Outlook, a colleague). A rep runs the test from a SAMpaign's People tab; SAM sends that SAMpaign's first email from every mailbox to these addresses, and the rep marks where each landed.</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:6px">
+          <input id="bo-ia-0" type="email" placeholder="Test address 1" style="font-size:12px"><input id="bo-ia-1" type="email" placeholder="Test address 2" style="font-size:12px"><input id="bo-ia-2" type="email" placeholder="Test address 3" style="font-size:12px">
+        </div>
+        <div class="row" style="gap:8px;margin-top:6px;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="boAdmInbox('${org.org_id}',false)">Load</button><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="boAdmInbox('${org.org_id}',true)">Save addresses</button><span id="bo-ia-msg" style="font-size:11.5px;opacity:.8"></span></div>
+        <div id="bo-ia" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Live run alerts</div>
+        <div class="card-sub">What went wrong while sending, as it happens: invites failing in a row, the daily stop, an invite stuck in progress, a save that did not land, emails more than 15 minutes late, a screen slower than 10 seconds. Repeats inside an hour are counted on one line.</div>
+        <div class="row" style="gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="boAdmAlerts('${org.org_id}')">This company</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="boAdmAlerts(null)">All companies (Samora)</button><label style="font-size:11.5px;display:flex;gap:4px;align-items:center"><input type="checkbox" id="bo-al-auto" onchange="boAdmAuto()"> Refresh every minute</label><span id="bo-al-msg" style="font-size:11.5px;opacity:.8"></span></div>
+        <div id="bo-al" style="margin-top:6px"></div>
+      </div>
+    </div>
+
     <!-- ══ USAGE ══ -->
     <div class="section" id="sec-usage">
       <div class="card">
@@ -1902,6 +1928,27 @@ async function beAdmWhyList(orgId){
     m.innerHTML=r&&r.ok?'<span style="color:#2E7D4F">'+atEsc(r.note)+'</span>':'<span style="color:#C0504D">'+atEsc((r&&r.error)||'Could not save it.')+'</span>'}})}
 // ── Drop BC: preview a SAMpaign, research it again, read every card, mark each source ──
 function bbCid(){return $('be-camp')&&$('be-camp').value}
+// ── Drop BO: run safety. Mailbox limits beside the warm-up number, inbox test addresses and results, live run alerts. ──
+async function boAdmMb(orgId,set){var o=$('bo-mb-msg');o.textContent=set?'Saving…':'Loading…';
+  var d=await edgeCall('bo_mailboxes',set?{org_id:orgId,set:set}:{org_id:orgId});if(!d||!d.ok){bnErr(o,d,'Could not load the mailboxes.');return}
+  o.textContent=set?'Saved.':'';var L=d.mailboxes||[];
+  $('bo-mb').innerHTML=L.length?bnGrid('2fr 1fr 1fr 1fr 1.4fr 2fr',['Mailbox','Owner','Sent today','Warm-up number','Daily limit',''],L.map(function(m){return [
+    '<span><b>'+atEsc(m.name||m.email)+'</b><br><span style="opacity:.7">'+atEsc(m.email)+(m.status!=='ok'?' · '+atEsc(m.status):'')+'</span></span>',bnSpan(m.owner),bnSpan(m.sent_today),bnSpan(m.ramp),
+    '<span style="display:flex;gap:4px;align-items:center"><input type="number" min="1" max="50" value="'+atEsc(m.daily_cap)+'" id="bo-cap-'+atEsc(m.id)+'" style="width:64px;font-size:12px"><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 8px" onclick="boAdmMb(\''+atEsc(orgId)+'\',{id:\''+atEsc(m.id)+'\',daily_cap:$(\'bo-cap-'+atEsc(m.id)+'\').value})">Save</button></span>',
+    bnSpan(m.above||'',m.above?'#B8860B':null)]})):'<div style="font-size:12px;opacity:.75">No mailboxes connected.</div>'}
+async function boAdmInbox(orgId,save){var o=$('bo-ia-msg');var body={org_id:orgId};
+  if(save)body.addresses=[0,1,2].map(function(i){return ($('bo-ia-'+i).value||'').trim()}).filter(Boolean);
+  o.textContent=save?'Saving…':'Loading…';var d=await edgeCall('bo_inbox_cfg',body);if(!d||!d.ok){bnErr(o,d,'Could not load the inbox test.');return}
+  o.textContent=save?'Saved '+(d.addresses||[]).length+' addresses.':'';[0,1,2].forEach(function(i){$('bo-ia-'+i).value=(d.addresses||[])[i]||''});
+  var R=d.results||[];var lab={inbox:'Inbox',promotions:'Promotions',spam:'Spam',missing:'Not there'};
+  $('bo-ia').innerHTML=R.length?bnGrid('1.2fr 2fr 1.6fr 1fr 1fr',['When','SAMpaign','From → to','Sent','Landed'],R.slice(0,60).map(function(r){return [bnSpan(String(r.at||'').slice(0,16).replace('T',' ')),bnSpan(r.campaign),bnSpan(r.mailbox+' → '+r.to),bnSpan(r.sent?'Sent':'Not sent: '+(r.error||''),r.sent?null:'#C0504D'),bnSpan(r.landed?lab[r.landed]:'Not marked yet',r.landed==='spam'?'#C0504D':r.landed==='promotions'?'#B8860B':null)]})):'<div style="font-size:12px;opacity:.75">No inbox tests yet.</div>'}
+var _boAlOrg=undefined,_boAlT=null;
+async function boAdmAlerts(orgId){_boAlOrg=orgId;var o=$('bo-al-msg');o.textContent='Loading…';
+  var d=await edgeCall('bo_alerts',orgId?{org_id:orgId}:{});if(!d||!d.ok){bnErr(o,d,'Could not load the alerts.');return}
+  var L=d.items||[];o.textContent=L.length+' alerts'+(orgId?'':' across companies')+'. Updated '+new Date().toLocaleTimeString()+'.';
+  var kind={invites_failing:'Invites failing',daily_stop:'Daily stop',invite_stuck:'Invite stuck',save_failed:'Save failed',email_overdue:'Emails late',slow:'Slow screen'};
+  $('bo-al').innerHTML=L.length?bnGrid('1.2fr 1.2fr 1fr 3fr .5fr',['When','Company','What','Detail','Times'],L.slice(0,300).map(function(x){return [bnSpan(String(x.last||x.at||'').slice(0,16).replace('T',' ')),bnSpan(x.company),bnSpan(kind[x.kind]||x.kind,/failing|stop|failed|late/.test(x.kind)?'#C0504D':null),bnSpan(x.text),bnSpan(x.n||1)]})):'<div style="font-size:12px;opacity:.75">No alerts. Nothing has gone wrong.</div>'}
+function boAdmAuto(){clearInterval(_boAlT);_boAlT=null;if($('bo-al-auto').checked){if(_boAlOrg===undefined)_boAlOrg=null;_boAlT=setInterval(function(){if(!$('bo-al')||!document.body.contains($('bo-al'))){clearInterval(_boAlT);return}boAdmAlerts(_boAlOrg)},60000)}}
 // ── Drop BN: going live. Company rules, welcome emails, bulk load, team, checks, results. ──
 function bnErr(o,d,dflt){o.innerHTML='<span style="color:#C0504D">'+atEsc((d&&d.error)||dflt||'Could not load.')+'</span>'}
 function bnLines(id){return String(($(id)&&$(id).value)||'').split('\n').map(function(x){return x.trim()}).filter(Boolean)}
