@@ -1106,6 +1106,55 @@ function renderOrgPage(org, users, products=[], kv={}){
         </div>
         <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bmAdmCfg('${org.org_id}',false)">Load</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bmAdmCfg('${org.org_id}',true)">Save</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bmAdmTrace('${org.org_id}')">What each search did</button><span id="bm-msg" style="font-size:12px"></span></div>
         <div id="bm-trace" style="margin-top:6px"></div>
+        <div style="margin-top:16px;font-size:12px;font-weight:600">8. Going live (BN)</div>
+        <div style="font-size:11px;opacity:.75;margin-top:2px">Everything a company needs before its reps start, in order. Each button shows what it will do before it does it.</div>
+        <div id="bn-mailbanner" style="margin-top:6px"></div>
+        <details style="margin-top:8px" open><summary style="font-size:12px;cursor:pointer;font-weight:600">Go live check</summary>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmGolive('${org.org_id}')">Check readiness</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmKeys('${org.org_id}')">Lock keys</button><span id="bn-golive-msg" style="font-size:11.5px;opacity:.8"></span></div>
+          <div id="bn-golive" style="margin-top:6px"></div>
+        </details>
+        <details style="margin-top:8px"><summary style="font-size:12px;cursor:pointer;font-weight:600">Company rules for writing and sending</summary>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:6px;font-size:12px">
+            <label>Customers we may name (one a line)<textarea id="bn-customers" rows="3" style="width:100%;font-size:12px" oninput="markDirty()"></textarea></label>
+            <label>Things we can send (one a line)<textarea id="bn-cansend" rows="3" style="width:100%;font-size:12px" placeholder="e.g. A 2 page guide to payroll connectors" oninput="markDirty()"></textarea></label>
+            <label>Facts SAM may use (one a line)<textarea id="bn-facts" rows="3" style="width:100%;font-size:12px" oninput="markDirty()"></textarea></label>
+            <label>Signal order, strongest first (one a line)<textarea id="bn-triggers" rows="3" style="width:100%;font-size:12px" placeholder="e.g. hiring&#10;funding&#10;new_role" oninput="markDirty()"></textarea></label>
+            <label>Do not contact: existing customers (Name, domain a line)<textarea id="bn-dnc" rows="3" style="width:100%;font-size:12px" placeholder="Acme Health, acmehealth.com" oninput="markDirty()"></textarea></label>
+            <label>Starting sequence for new SAMpaigns (one step a line)<textarea id="bn-seq" rows="3" style="width:100%;font-size:12px" placeholder="email 1&#10;visit 1&#10;invite 2&#10;email 4&#10;message +1" oninput="markDirty()"></textarea></label>
+          </div>
+          <div class="row" style="gap:12px;margin-top:8px;flex-wrap:wrap;align-items:center;font-size:12px">
+            <label><input type="checkbox" id="bn-wa"> WhatsApp on for this company</label>
+            <label for="bn-wamode">WhatsApp to</label><select id="bn-wamode" style="font-size:12px"><option value="warm">People who replied or accepted only</option><option value="first_confirm">Also first contact, the rep confirms each</option></select>
+            <label for="bn-until">Every email needs approval until</label><input id="bn-until" type="date" style="font-size:12px">
+            <label id="bn-unl-wrap" style="display:none"><input type="checkbox" id="bn-unl"> No plan size limit (Samora only)</label>
+          </div>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmCfg('${org.org_id}',false)">Load</button><button class="btn btn-sm" style="width:auto;padding:6px 12px" onclick="bnAdmCfg('${org.org_id}',true)">Save rules</button><span id="bn-cfg-msg" style="font-size:11.5px;opacity:.8"></span></div>
+        </details>
+        <details style="margin-top:8px"><summary style="font-size:12px;cursor:pointer;font-weight:600">Welcome emails and sign in</summary>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmWelcome('${org.org_id}',true)">Load</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmResendAll('${org.org_id}')">Resend to everyone not signed in</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmMail('${org.org_id}')">Check the mail service</button><span id="bn-wel-msg" style="font-size:11.5px;opacity:.8"></span></div>
+          <div id="bn-welcome" style="margin-top:6px"></div>
+        </details>
+        <details style="margin-top:8px"><summary style="font-size:12px;cursor:pointer;font-weight:600">Load people from a sheet</summary>
+          <div style="font-size:11px;opacity:.75;margin-top:4px">Columns: company, domain, person, email, title, phone, country, linkedin_url, owner_email, wave. One paused SAMpaign is made per owner and wave. Existing customers are held.</div>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center;font-size:12px"><input type="file" id="bn-bulk-file" accept=".csv,text/csv" onchange="bnAdmBulkFile()"><label for="bn-bulk-prefix">Name SAMpaigns</label><input id="bn-bulk-prefix" placeholder="e.g. January load" style="font-size:12px;min-width:180px"></div>
+          <textarea id="bn-bulk" rows="4" style="width:100%;font-size:12px;margin-top:6px" placeholder="Or paste the sheet here, with the header row"></textarea>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmBulk('${org.org_id}',false)">Preview</button><button class="btn btn-sm" style="width:auto;padding:6px 12px;display:none" id="bn-bulk-go" onclick="bnAdmBulk('${org.org_id}',true)">Load them</button><span id="bn-bulk-msg" style="font-size:11.5px;opacity:.8"></span></div>
+          <div id="bn-bulk-out" style="margin-top:6px"></div>
+        </details>
+        <details style="margin-top:8px"><summary style="font-size:12px;cursor:pointer;font-weight:600">Team: reporting lines and pausing a SAMpaign</summary>
+          <label style="display:block;font-size:12px;margin-top:6px">Reporting lines (rep email, manager email a line)<textarea id="bn-lines" rows="3" style="width:100%;font-size:12px" placeholder="vaishnavi@company.com, manager@company.com"></textarea></label>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmLines('${org.org_id}')">Save reporting lines</button><span id="bn-lines-msg" style="font-size:11.5px;opacity:.8"></span></div>
+          <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;font-size:12px"><span>Pause the SAMpaign picked above, with a reason the rep sees:</span><input id="bn-pause-why" placeholder="e.g. Waiting for the new case study" style="font-size:12px;min-width:240px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmPause('${org.org_id}',true)">Pause</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmPause('${org.org_id}',false)">Resume</button><span id="bn-pause-msg" style="font-size:11.5px;opacity:.8"></span></div>
+        </details>
+        <details style="margin-top:8px"><summary style="font-size:12px;cursor:pointer;font-weight:600">Checks on what already went out</summary>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center;font-size:12px"><label for="bn-aud-since">Sent since</label><input id="bn-aud-since" type="date" value="2026-12-15" style="font-size:12px"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmAudit('${org.org_id}')">Read back the sender</button></div>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center"><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmSig('${org.org_id}',false)">Re-check stored signals</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmLi('${org.org_id}',false)">Re-check failed invites (SAMpaign above)</button></div>
+          <div id="bn-checks" style="margin-top:6px;font-size:12px"></div>
+        </details>
+        <details style="margin-top:8px"><summary style="font-size:12px;cursor:pointer;font-weight:600">Results and weekly summaries</summary>
+          <div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center;font-size:12px"><select id="bn-res-range" style="font-size:12px"><option value="7d">Last 7 days</option><option value="today">Today</option><option value="all">All time</option></select><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmResults('${org.org_id}')">Results by rep</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmCsv('${org.org_id}','reps')">CSV by rep</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmCsv('${org.org_id}','accounts')">CSV by account</button><button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px" onclick="bnAdmWeekly('${org.org_id}')">Weekly summaries</button></div>
+          <div id="bn-results" style="margin-top:6px"></div>
+        </details>
         <div style="margin-top:16px;font-size:12px;font-weight:600">One review (BB)</div>
         <div style="font-size:11px;opacity:.75;margin-top:2px">One card per account in Review: the rep approves it, fixes one thing, or turns it down with a reason. Signals must touch the match list, never a near miss, and live as long as the windows below. A customer on the never-say list is never named.</div>
         <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="bb-on"> One review on for this company</label>
@@ -1444,8 +1493,9 @@ function _chipRow(group, values, selected){
 }
 function renderProspectProfileHTML(kv){
   var p={}; try{ p=JSON.parse((kv||_kvCache).stakeholder_scout_profile||'{}'); }catch(e){}
-  var depts=Array.isArray(p.departments)?p.departments:['Sales','Marketing','Strategy'];
-  var sens=Array.isArray(p.seniorities)?p.seniorities:['Senior','Leadership','CXO'];
+  var depts=Array.isArray(p.departments)?p.departments:[];
+  var sens=Array.isArray(p.seniorities)?p.seniorities:[];
+  window._bnPPLoaded=JSON.stringify({departments:depts,seniorities:sens,jobTitles:Array.isArray(p.jobTitles)?p.jobTitles:[],locations:Array.isArray(p.locations)?p.locations:[],provider:p.provider||''});
   var titles=Array.isArray(p.jobTitles)?p.jobTitles:[];
   var locs=Array.isArray(p.locations)?p.locations:[];
   var inputStyle='width:100%;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-size:12px;font-family:var(--font)';
@@ -1494,7 +1544,10 @@ async function saveOrgPolicy(orgId){
     // Which provider scouting tries first. Empty means the default order
     // (Lusha, Apollo, ZoomInfo, Hunter, skipping any not connected).
     var ppProv=$('pp-provider')?.value||''; if(ppProv) prospect.provider=ppProv;
-    var jobs=[ edgeCall('admin_set_org_setting',{org_id:orgId,key:'health_score_weights',value:JSON.stringify(hw)}), edgeCall('admin_set_org_setting',{org_id:orgId,key:'notification_rules',value:JSON.stringify(nr)}), edgeCall('admin_set_org_setting',{org_id:orgId,key:'stakeholder_scout_profile',value:JSON.stringify(prospect)}) ];
+    var jobs=[ edgeCall('admin_set_org_setting',{org_id:orgId,key:'health_score_weights',value:JSON.stringify(hw)}), edgeCall('admin_set_org_setting',{org_id:orgId,key:'notification_rules',value:JSON.stringify(nr)}) ];
+    // Drop BN (BN38): saving health weights no longer rewrites who to hunt. The profile is written only when it changed.
+    var ppNow=JSON.stringify({departments:prospect.departments,seniorities:prospect.seniorities,jobTitles:prospect.jobTitles,locations:prospect.locations,provider:prospect.provider||''});
+    if($('pp-titles')&&ppNow!==window._bnPPLoaded){ jobs.push(edgeCall('admin_set_org_setting',{org_id:orgId,key:'stakeholder_scout_profile',value:JSON.stringify(prospect)})); window._bnPPLoaded=ppNow; }
     ['apollo','lusha','zoominfo','hunter'].forEach(function(p){ var v=$('enr-'+p)?.value?.trim(); if(p==='zoominfo'){ var zid=$('enr-zoominfo-id')?.value?.trim(); if(!v&&!zid) return; if(!v||!zid){ jobs.push(Promise.resolve({ok:false,error:'ZoomInfo needs both the client ID and the client secret'})); return; } v=zid+':'+v; } if(v){ jobs.push(edgeCall('admin_set_org_setting',{org_id:orgId,key:'enrichment_'+p+'_key',value:v})); } });
     var results=await Promise.all(jobs);
     if(results.every(function(r){return r&&r.ok;})){ setSaveStatus('Saved','ok'); }
@@ -1849,6 +1902,76 @@ async function beAdmWhyList(orgId){
     m.innerHTML=r&&r.ok?'<span style="color:#2E7D4F">'+atEsc(r.note)+'</span>':'<span style="color:#C0504D">'+atEsc((r&&r.error)||'Could not save it.')+'</span>'}})}
 // ── Drop BC: preview a SAMpaign, research it again, read every card, mark each source ──
 function bbCid(){return $('be-camp')&&$('be-camp').value}
+// ── Drop BN: going live. Company rules, welcome emails, bulk load, team, checks, results. ──
+function bnErr(o,d,dflt){o.innerHTML='<span style="color:#C0504D">'+atEsc((d&&d.error)||dflt||'Could not load.')+'</span>'}
+function bnLines(id){return String(($(id)&&$(id).value)||'').split('\n').map(function(x){return x.trim()}).filter(Boolean)}
+function bnGrid(cols,head,rows){return '<div style="max-height:320px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:12px"><div style="display:grid;grid-template-columns:'+cols+';gap:6px;font-weight:600;padding:3px 0">'+head.map(function(h){return '<span>'+atEsc(h)+'</span>'}).join('')+'</div>'+rows.map(function(r){return '<div style="display:grid;grid-template-columns:'+cols+';gap:6px;padding:4px 0;border-top:1px solid var(--border);align-items:center">'+r.join('')+'</div>'}).join('')+'</div>'}
+function bnSpan(x,c){return '<span'+(c?' style="color:'+c+'"':'')+'>'+atEsc(x==null?'':x)+'</span>'}
+function bnSeqText(seq){return ((seq&&seq.steps)||[]).map(function(s){return s.kind+' '+(s.kind==='message'?'+'+(s.after||0):(s.day||1))}).join('\n')}
+function bnSeqParse(lines){var out=[],bad=[];lines.forEach(function(l){var m=l.toLowerCase().match(/^(email|visit|invite|message|call|whatsapp)\s*(?:day\s*)?(\+)?\s*(\d+)?$/);if(!m){bad.push(l);return}var n=parseInt(m[3]||'1',10);out.push(m[1]==='message'?{kind:'message',after:n}:{kind:m[1],day:Math.max(1,n)})});return {steps:out,bad:bad}}
+async function bnAdmCfg(orgId,save){var o=$('bn-cfg-msg');var body={org_id:orgId};
+  if(save){var sq=bnSeqParse(bnLines('bn-seq'));if(sq.bad.length){o.innerHTML='<span style="color:#C0504D">Step not understood: '+atEsc(sq.bad[0])+'. Write it like "email 1" or "message +2".</span>';return}
+    body.set={customers:bnLines('bn-customers'),can_send:bnLines('bn-cansend'),facts:bnLines('bn-facts'),triggers:bnLines('bn-triggers'),dnc:bnLines('bn-dnc'),wa_on:!!$('bn-wa').checked,wa_mode:$('bn-wamode').value,approve_until:$('bn-until').value||'',default_seq:sq.steps.length?{steps:sq.steps}:null};
+    if($('bn-unl-wrap').style.display!=='none')body.set.size_unlimited=!!$('bn-unl').checked}
+  o.textContent=save?'Saving…':'Loading…';var d=await edgeCall('bn_cfg',body);if(!d||!d.ok){bnErr(o,d);return}
+  var c=d.cfg||{};$('bn-customers').value=(c.customers||[]).join('\n');$('bn-cansend').value=(c.can_send||[]).join('\n');$('bn-facts').value=(c.facts||[]).join('\n');$('bn-triggers').value=(c.triggers||[]).join('\n');
+  $('bn-dnc').value=(c.dnc||[]).map(function(x){return typeof x==='string'?x:(x.name||'')+(x.domain?', '+x.domain:'')}).join('\n');$('bn-seq').value=bnSeqText(c.default_seq);
+  if(d.cfg&&d.cfg.wa_on!==undefined)$('bn-wa').checked=!!d.cfg.wa_on;$('bn-wamode').value=c.wa_mode||'warm';$('bn-until').value=c.approve_until||'';
+  $('bn-unl-wrap').style.display='';$('bn-unl').checked=!!c.size_unlimited;
+  o.textContent=(save?'Saved. ':'')+(c.by?'Last changed by '+c.by+'.':'')}
+async function bnAdmGolive(orgId){var o=$('bn-golive'),m=$('bn-golive-msg');m.textContent='Checking…';o.innerHTML='';var d=await edgeCall('bn_golive',{org_id:orgId});if(!d||!d.ok){bnErr(m,d);return}
+  m.textContent=d.ready?'Ready to go live.':'Not ready yet. Fix the red items.';
+  var h='';if((d.company||[]).length)h+='<div style="padding:8px 10px;border:1px solid #C0504D;border-radius:8px;margin-bottom:6px;font-size:12px">'+d.company.map(function(x){return '<div>'+atEsc(x)+'</div>'}).join('')+'</div>';
+  var keys=['signed_in','mailbox','plugin','signature','tz','practice'],lab=['Signed in','Mailbox','Plugin','Signature','Time zone','Practice'];
+  h+=bnGrid('1.4fr repeat(6,1fr)',['Person'].concat(lab),(d.people||[]).map(function(p){return [bnSpan(p.name)].concat(keys.map(function(k){var it=(p.items||[]).find(function(x){return x.key===k})||{};return '<span title="'+atEsc(it.text||'')+'" style="color:'+(it.ok?'#2E7D32':'#C0504D')+'">'+(it.ok?'Yes':'No')+'</span>'}))}));
+  var sp=(d.sampaigns||[]).filter(function(s){return !s.ready});
+  h+='<div style="margin-top:8px;font-size:12px;font-weight:600">SAMpaigns with gaps ('+sp.length+' of '+(d.sampaigns||[]).length+')</div>'+(sp.length?bnGrid('1.4fr 70px 2.6fr',['SAMpaign','People','Before it starts'],sp.map(function(s){return [bnSpan(s.name),bnSpan(s.people),'<span>'+s.gaps.map(function(g){return atEsc(g.text)}).join('<br>')+'</span>']})):'<div style="font-size:12px;opacity:.8">None.</div>');
+  o.innerHTML=h}
+async function bnAdmKeys(orgId){var m=$('bn-golive-msg');m.textContent='Locking…';var d=await edgeCall('bn_keys_lock',{org_id:orgId});if(!d||!d.ok){bnErr(m,d);return}m.textContent=d.note+((d.keys||[]).length?' '+d.keys.map(function(k){return k.key+': '+(k.status||'')}).join('; '):'')}
+async function bnAdmMail(orgId){var o=$('bn-mailbanner');var d=await edgeCall('bn_mail_check',{org_id:orgId});if(!d||!d.ok){bnErr(o,d);return}
+  var bad=!d.valid||d.last_failure;o.innerHTML='<div style="padding:8px 10px;border-radius:8px;font-size:12px;border:1px solid '+(bad?'#C0504D':'var(--border)')+';color:'+(bad?'#C0504D':'inherit')+'">'+atEsc(d.line||'')+(d.last_failure?' Last refused send: '+atEsc((d.last_failure.to||'')+' '+(d.last_failure.why||d.last_failure.error||''))+'.':'')+'</div>'}
+var _bnWel=[];
+async function bnAdmWelcome(orgId,refresh){var o=$('bn-welcome'),m=$('bn-wel-msg');m.textContent='Loading…';var d=await edgeCall('bn_welcome',{org_id:orgId,refresh:!!refresh});if(!d||!d.ok){bnErr(m,d);return}
+  _bnWel=d.people||[];m.textContent=_bnWel.length+' people, '+d.not_signed_in+' not signed in yet.';bnAdmMail(orgId);
+  o.innerHTML=bnGrid('1.2fr 1.6fr 1.6fr 1fr 1fr 1.6fr',['Name','Email','Welcome email','Delivered','Signed in',''],_bnWel.map(function(p){return [bnSpan(p.name||'(no name)'),bnSpan(p.email),bnSpan(p.accepted,/^Not/.test(p.accepted)?'#C0504D':''),bnSpan(p.bounced?'Bounced':(p.delivered||'Not known'),p.bounced?'#C0504D':''),bnSpan(p.signed_in?'Yes':'Not yet',p.signed_in?'#2E7D32':'#C0504D'),
+    p.signed_in?'<span></span>':'<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 8px" onclick="bnAdmResend(\''+orgId+'\',\''+p.user_id+'\')">Resend welcome</button><button class="btn btn-sm btn-outline" style="width:auto;padding:4px 8px" onclick="bnAdmLink(\''+orgId+'\',\''+p.user_id+'\')">Copy sign-in link</button></span>']}))}
+async function bnAdmResend(orgId,uid){var m=$('bn-wel-msg');m.textContent='Sending…';var d=await edgeCall('bn_welcome_resend',{org_id:orgId,user_ids:[uid]});if(!d||!d.ok){bnErr(m,d);return}m.textContent=d.note;bnAdmWelcome(orgId,false)}
+async function bnAdmResendAll(orgId){var m=$('bn-wel-msg');var n=_bnWel.filter(function(p){return !p.signed_in}).length;if(!_bnWel.length){m.textContent='Press Load first.';return}if(!n){m.textContent='Everyone has signed in.';return}
+  if(!confirm('Send a new welcome email, with a new temporary password, to '+n+' people who have not signed in?'))return;m.textContent='Sending…';var d=await edgeCall('bn_welcome_resend',{org_id:orgId,all_not_signed_in:true});if(!d||!d.ok){bnErr(m,d);return}m.textContent=d.note;bnAdmWelcome(orgId,false)}
+async function bnAdmLink(orgId,uid){var m=$('bn-wel-msg');var d=await edgeCall('bn_signin_link',{org_id:orgId,user_ids:[uid]});if(!d||!d.ok||!d.link){bnErr(m,d,'Could not make a link.');return}
+  try{await navigator.clipboard.writeText(d.link);m.textContent='Copied. '+d.note}catch(e){m.textContent=d.note+' Copy it from here: '+d.link}}
+function bnCsvRows(text){var L=String(text||'').replace(/\r/g,'').split('\n').filter(function(x){return x.trim()});if(L.length<2)return [];
+  var split=function(line){var out=[],cur='',q=false;for(var i=0;i<line.length;i++){var ch=line[i];if(q){if(ch==='"'&&line[i+1]==='"'){cur+='"';i++}else if(ch==='"')q=false;else cur+=ch}else if(ch==='"')q=true;else if(ch===','||ch==='\t'){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out};
+  var head=split(L[0]).map(function(h){return h.trim().toLowerCase().replace(/\s+/g,'_')});return L.slice(1).map(function(l){var v=split(l),o={};head.forEach(function(h,i){o[h]=(v[i]||'').trim()});return o})}
+function bnAdmBulkFile(){var f=$('bn-bulk-file').files[0];if(!f)return;var r=new FileReader();r.onload=function(){$('bn-bulk').value=String(r.result||'')};r.readAsText(f)}
+async function bnAdmBulk(orgId,go){var m=$('bn-bulk-msg'),o=$('bn-bulk-out');var rows=bnCsvRows($('bn-bulk').value);if(!rows.length){m.textContent='Paste the sheet with its header row, or pick a CSV file.';return}
+  m.textContent=go?'Loading…':'Reading…';var d=await edgeCall('bn_bulk',{org_id:orgId,rows:rows,confirm:!!go,name_prefix:$('bn-bulk-prefix').value||undefined});if(!d||!d.ok){bnErr(m,d);return}
+  m.textContent=d.note||'';$('bn-bulk-go').style.display=go?'none':'';
+  if(go){o.innerHTML='';return}
+  var h=bnGrid('1.4fr 60px 90px 70px 60px 70px',['Owner','Wave','Companies','People','Held','Flagged'],(d.summary||[]).map(function(s){return [bnSpan(s.owner_name),bnSpan(s.wave),bnSpan(s.companies),bnSpan(s.people),bnSpan(s.held,s.held?'#C0504D':''),bnSpan(s.flagged)]}));
+  if((d.flagged||[]).length)h+='<div style="margin-top:8px;font-size:12px;font-weight:600">Rows to look at</div>'+bnGrid('50px 1.2fr 1.2fr 1.6fr 2fr',['Row','Company','Person','Email','Why'],d.flagged.map(function(f){return [bnSpan(f.row),bnSpan(f.company),bnSpan(f.person),bnSpan(f.email),bnSpan(f.flags.join(', '))]}));
+  o.innerHTML=h}
+async function bnAdmLines(orgId){var m=$('bn-lines-msg');var pairs=bnLines('bn-lines').map(function(l){var p=l.split(/[,\t]/);return {email:(p[0]||'').trim(),reports_to:(p[1]||'').trim()}}).filter(function(p){return p.email&&p.reports_to});
+  if(!pairs.length){m.textContent='Write one line per rep: rep email, manager email.';return}m.textContent='Saving…';var d=await edgeCall('bn_reports_to',{org_id:orgId,pairs:pairs});if(!d||!d.ok){bnErr(m,d);return}m.textContent=d.note}
+async function bnAdmPause(orgId,on){var m=$('bn-pause-msg');var cid=bbCid();if(!cid){m.textContent='Pick a SAMpaign above first.';return}var why=$('bn-pause-why').value.trim();if(on&&!why){m.textContent='Say why, so the rep knows.';return}
+  var d=await edgeCall('bn_admin_pause',{org_id:orgId,campaign_id:cid,on:!!on,reason:why});if(!d||!d.ok){bnErr(m,d);return}m.textContent=d.note}
+async function bnAdmAudit(orgId){var o=$('bn-checks');o.textContent='Reading each sent email back from its mailbox…';var d=await edgeCall('bn_sender_audit',{org_id:orgId,since:$('bn-aud-since').value});if(!d||!d.ok){bnErr(o,d);return}
+  o.innerHTML='<div>'+atEsc(d.line)+'</div>'+((d.mismatch||[]).length?bnGrid('1.2fr 1.2fr 1.2fr 1fr',['Person','Mailbox','Signed as','Sent'],d.mismatch.slice(0,100).map(function(b){return [bnSpan(b.name),bnSpan(b.mailbox),bnSpan(b.signed,'#C0504D'),bnSpan(b.sent_at?new Date(b.sent_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')]})):'')}
+async function bnAdmSig(orgId,go){var o=$('bn-checks');o.textContent='Checking…';var d=await edgeCall('bn_signals_recheck',{org_id:orgId,confirm:!!go});if(!d||!d.ok){bnErr(o,d);return}
+  o.innerHTML='<div>'+atEsc(d.note)+'</div>'+((d.lines||[]).length?'<div style="max-height:220px;overflow:auto;margin-top:4px">'+d.lines.map(function(l){return '<div>'+atEsc(typeof l==='string'?l:(l.account+': '+(l.why||l.text||'')))+'</div>'}).join('')+'</div>':'')+(!go&&d.removed?'<button class="btn btn-sm" style="width:auto;padding:6px 12px;margin-top:6px" onclick="bnAdmSig(\''+orgId+'\',true)">Take them out</button>':'')}
+async function bnAdmLi(orgId,go){var o=$('bn-checks');var cid=bbCid();if(!cid){o.textContent='Pick a SAMpaign above first.';return}o.textContent='Checking…';var d=await edgeCall('bn_li_recheck',{org_id:orgId,campaign_id:cid,confirm:!!go});if(!d||!d.ok){bnErr(o,d);return}
+  o.innerHTML='<div>'+atEsc(d.note)+'</div>'+(!go&&d.count?'<button class="btn btn-sm" style="width:auto;padding:6px 12px;margin-top:6px" onclick="bnAdmLi(\''+orgId+'\',true)">Check them</button>':'')}
+async function bnAdmResults(orgId){var o=$('bn-results');o.textContent='Loading…';var d=await edgeCall('bn_results',{org_id:orgId,scope:'company',by_rep:true,lists:false,range:$('bn-res-range').value});if(!d||!d.ok){bnErr(o,d);return}
+  o.innerHTML=bnGrid('1.4fr repeat(6,1fr)',['Rep','SAMpaigns','Sent','Replied','Invites','Accepted','Waiting'],(d.by_rep||[]).map(function(r){return [bnSpan(r.name),bnSpan(r.sampaigns),bnSpan(r.sent),bnSpan(r.replied),bnSpan(r.invites),bnSpan(r.accepted),bnSpan(r.waiting)]}))+'<div style="font-size:11px;opacity:.75;margin-top:4px">'+atEsc(d.note||'')+'</div>'}
+function bnSave(name,text){var b=new Blob([text],{type:'text/csv'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+async function bnAdmCsv(orgId,table){var o=$('bn-results');var d=await edgeCall('bn_results',{org_id:orgId,scope:'company',by_rep:true,format:'csv',table:table,range:$('bn-res-range').value});if(!d||!d.ok){bnErr(o,d);return}bnSave(d.filename||('samora-'+table+'.csv'),d.csv||'')}
+var _bnWeek=null;
+async function bnAdmWeekly(orgId){var o=$('bn-results');o.textContent='Loading…';var d=await edgeCall('bn_weekly_preview',{org_id:orgId});if(!d||!d.ok){bnErr(o,d);return}_bnWeek=d.people||[];
+  var c=await edgeCall('bn_cfg',{org_id:orgId});var os=(c&&c.cfg&&c.cfg.outside_summaries)||{};
+  o.innerHTML='<div style="font-size:11px;opacity:.75;margin-bottom:4px">Weekly summaries go to Samora addresses only. Tick a person to also send theirs to them.</div>'+bnGrid('1.4fr repeat(5,1fr) 1.2fr',['Person','Went','Replied','Bounced','Accepted','Credits','Send to them'],_bnWeek.map(function(p){var cr=Object.keys(p.providers||{}).reduce(function(n,k){return n+(p.providers[k].credits||0)},0);return [bnSpan(p.name),bnSpan(p.went),bnSpan(p.replied),bnSpan(p.bounced),bnSpan(p.accepted),bnSpan(cr),'<label><input type="checkbox" '+(os[p.user_id]?'checked':'')+' onchange="bnAdmOutside(\''+orgId+'\',\''+p.user_id+'\',this.checked)"> Yes</label>']}))+
+    '<button class="btn btn-sm btn-outline" style="width:auto;padding:6px 12px;margin-top:6px" onclick="bnAdmCredits()">Provider credits CSV</button>'}
+async function bnAdmOutside(orgId,uid,on){var s={};s[uid]=!!on;var d=await edgeCall('bn_cfg',{org_id:orgId,set:{outside_summaries:s}});if(!d||!d.ok)alert((d&&d.error)||'Could not save.')}
+function bnAdmCredits(){if(!_bnWeek)return;var L=['person,email,provider,lookups,reveals,credits'];_bnWeek.forEach(function(p){Object.keys(p.providers||{}).forEach(function(k){var v=p.providers[k];L.push([p.name,p.email,k,v.lookups,v.reveals,v.credits].map(function(x){x=String(x==null?'':x);return /[",\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x}).join(','))})});bnSave('samora-provider-credits-7d.csv',L.join('\n'))}
 // ── Drop BM: the company's Finding people switches, and what each search did. ──
 async function bmAdmCfg(orgId,save){const o=$('bm-msg');const body={org_id:orgId};
   if(save)body.set={committees:!!$('bm-comm').checked,li_people:!!$('bm-lip').checked,auto_research:!!$('bm-rs').checked,reveal_per_account:parseInt($('bm-rev').value,10)||5,li_keep:parseInt($('bm-keep').value,10)||8};
@@ -2693,7 +2816,7 @@ function generatePass(){return 'Sam'+Math.random().toString(36).slice(2,8)+'!'}
 function showAddPeopleModal(orgId){
   $('modal-root').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal wide">
     <h3>Add people</h3>
-    <div class="card-sub">One person per line: <b>email, name, role</b>. Name and role are optional. Roles: sdr, ae, manager, director, executive, admin, viewer (sees only the scorecard).</div>
+    <div class="card-sub">One person per line: <b>email, name, role, reports to (their manager's email)</b>. Name, role and reports to are optional. Roles: sdr, ae, manager, director, executive, admin, viewer (sees only the scorecard).</div>
     <div class="f"><textarea id="ap-lines" rows="8" placeholder="priya@company.com, Priya Sharma, sdr&#10;rahul@company.com, Rahul Mehta, ae&#10;neha@company.com" style="font-size:13px;line-height:1.6;font-family:Menlo,Consolas,monospace"></textarea></div>
     <div class="grid2">
       <div class="f"><label>Default role</label><select id="ap-role" class="sel" style="width:100%"><option value="sdr">SDR (Tier 1)</option><option value="ae">AE (Tier 1)</option><option value="manager">Manager (Tier 2)</option><option value="director">Director (Tier 3)</option><option value="executive">CXO (Tier 4)</option><option value="admin">Company Admin (Tier 5)</option><option value="viewer">View only (scorecard)</option></select></div>
@@ -2711,10 +2834,12 @@ function _parsePeopleLines(text, defRole){
   const roles=['sdr','ae','member','manager','director','executive','admin','viewer'];
   return String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{
     const parts=l.split(/[,\t;]/).map(x=>x.trim()).filter(x=>x!=='');
-    const email=(parts.find(p=>/@/.test(p))||'').toLowerCase();
+    const emails=parts.filter(p=>/@/.test(p)).map(p=>p.toLowerCase());
+    const email=emails[0]||'';
+    const reports_to=emails[1]||null;
     const role=(parts.find(p=>roles.includes(p.toLowerCase()))||defRole).toLowerCase();
-    const name=parts.filter(p=>p.toLowerCase()!==email && !roles.includes(p.toLowerCase())).join(' ')||null;
-    return { email, name, role, raw:l };
+    const name=parts.filter(p=>!/@/.test(p) && !roles.includes(p.toLowerCase())).join(' ')||null;
+    return { email, name, role, reports_to, raw:l };
   });
 }
 async function addPeople(orgId){
@@ -2729,13 +2854,15 @@ async function addPeople(orgId){
   $('ap-go').disabled=false;
   if(!d||!d.ok){$('ap-msg').textContent='Error: '+((d&&d.error)||'admin_create_users is not deployed yet');$('ap-msg').className='msg';return}
   const s2=d.summary||{};
-  $('ap-msg').textContent=(s2.created||0)+' created, '+(s2.restored||0)+' restored, '+(s2.exists||0)+' already there, '+(s2.failed||0)+' failed. '+(s2.emails_sent||0)+' welcome emails sent.';
+  $('ap-msg').textContent=(s2.created||0)+' created, '+(s2.restored||0)+' restored, '+(s2.exists||0)+' already there, '+(s2.failed||0)+' failed. '+(s2.emails_sent||0)+' welcome emails accepted by the mail service.';
+  const rtPairs=people.filter(p=>p.reports_to).map(p=>({email:p.email,reports_to:p.reports_to}));
+  if(rtPairs.length){ try{ const rt=await edgeCall('bn_reports_to',{org_id:orgId,pairs:rtPairs}); $('ap-msg').textContent+=' '+((rt&&(rt.note||rt.error))||''); }catch(e){} }
   $('ap-msg').className='msg ok';
   window._apLast=d.results||[];
   const label={created:'<span class="ap-ok">Created</span>',restored:'<span class="ap-ok">Restored</span>',exists:'<span class="ap-warn">Already there</span>',failed:'<span class="ap-err">Failed</span>',skipped:'<span class="ap-warn">Skipped</span>'};
   $('ap-results').innerHTML='<table class="ap-table"><tr><th>Email</th><th>Result</th><th>Welcome email</th><th>Temporary password</th></tr>'+
     (d.results||[]).map(r=>'<tr><td>'+esc(r.email)+'</td><td>'+(label[r.status]||esc(r.status))+(r.error?'<div style="color:var(--text3);font-size:11px">'+esc(r.error)+'</div>':'')+'</td>'+
-      '<td>'+(r.status==='created'||r.status==='restored'?(r.email_sent?'<span class="ap-ok">Sent</span>':'<span class="ap-err">Not sent</span>'+(r.email_error?'<div style="color:var(--text3);font-size:11px">'+esc(r.email_error)+'</div>':'')):'')+'</td>'+
+      '<td>'+(r.status==='created'||r.status==='restored'?(r.email_sent?'<span class="ap-ok">Accepted by the mail service</span>':'<span class="ap-err">Not sent</span>'+(r.email_error?'<div style="color:var(--text3);font-size:11px">'+esc(r.email_error)+'</div>':'')):'')+'</td>'+
       '<td>'+(r.temp_password?'<span class="ap-pass">'+esc(r.temp_password)+'</span>':'')+'</td></tr>').join('')+'</table>'+
     '<div style="font-size:11px;color:var(--text3);margin-top:8px">Passwords are shown once. If a welcome email was not sent, share that password with the person directly; they must change it on first sign-in.</div>'+
     '<div style="display:flex;gap:8px;margin-top:10px"><button class="btn btn-sm btn-outline" onclick="copyAddPeopleResults()">Copy results</button><button class="btn btn-sm" onclick="closeModal();selectOrg(\''+orgId+'\')">Done</button></div>';
